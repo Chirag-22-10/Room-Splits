@@ -12,6 +12,7 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.roomsplits.app.ui.screens.PlaceholderScreen
+import com.roomsplits.app.ui.screens.account.AccountScreen
 
 @Composable
 fun AppNavHost(navController: NavHostController = rememberNavController()) {
@@ -54,10 +55,7 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 }
                 composable<ActivityRoute> { PlaceholderScreen(title = "Activity") }
                 composable<AccountRoute> {
-                    PlaceholderScreen(
-                        title = "Account",
-                        secondaryAction = "Log out" to { navController.navigateToAuth() },
-                    )
+                    AccountScreen(onLogOut = navController::navigateToAuth)
                 }
                 composable<GroupDetailRoute> { entry ->
                     val route = entry.toRoute<GroupDetailRoute>()

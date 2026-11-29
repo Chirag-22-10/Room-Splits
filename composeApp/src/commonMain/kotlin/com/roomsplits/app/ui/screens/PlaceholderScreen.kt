@@ -27,6 +27,7 @@ import com.roomsplits.app.ui.theme.spacing
 fun PlaceholderScreen(
     title: String,
     onBack: (() -> Unit)? = null,
+    message: String? = null,
     primaryAction: Pair<String, () -> Unit>? = null,
     secondaryAction: Pair<String, () -> Unit>? = null,
 ) {
@@ -50,6 +51,9 @@ fun PlaceholderScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("$title is coming soon", style = MaterialTheme.typography.titleMedium)
+            message?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             val buttonWidth = Modifier.widthIn(max = 360.dp)
             primaryAction?.let { (label, action) -> PrimaryButton(label, onClick = action, modifier = buttonWidth) }
             secondaryAction?.let { (label, action) -> SecondaryButton(label, onClick = action, modifier = buttonWidth) }
