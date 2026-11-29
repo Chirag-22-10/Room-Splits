@@ -12,6 +12,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -28,10 +30,12 @@ fun PlaceholderScreen(
     title: String,
     onBack: (() -> Unit)? = null,
     message: String? = null,
+    snackbarHostState: SnackbarHostState? = null,
     primaryAction: Pair<String, () -> Unit>? = null,
     secondaryAction: Pair<String, () -> Unit>? = null,
 ) {
     Scaffold(
+        snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
         topBar = {
             TopAppBar(
                 title = { Text(title) },
