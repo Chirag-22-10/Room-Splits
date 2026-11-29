@@ -12,5 +12,6 @@ object ApiErrorCode {
     const val FORBIDDEN = "forbidden"
     const val NOT_FOUND = "not_found"
     const val CONFLICT = "conflict"
+    const val RATE_LIMITED = "rate_limited"
     const val INTERNAL = "internal"
 }
