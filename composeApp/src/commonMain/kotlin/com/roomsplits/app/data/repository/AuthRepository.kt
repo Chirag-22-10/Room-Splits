@@ -11,6 +11,7 @@ import com.roomsplits.shared.api.AuthResponse
 import com.roomsplits.shared.api.LoginRequest
 import com.roomsplits.shared.api.RefreshRequest
 import com.roomsplits.shared.api.SignupRequest
+import com.roomsplits.shared.api.UpdateProfileRequest
 import com.roomsplits.shared.model.User
 import com.roomsplits.shared.result.AppError
 import com.roomsplits.shared.result.AppResult
@@ -76,6 +77,18 @@ class AuthRepository(
 
     /** Re-reads the profile from the server; keeps the cached one when offline. */
     suspend fun refreshProfile(): AppResult<User> = api.me().onSuccess { updateUser(it) }
+
+    /** Pass only what changed; validated locally first, then saved on the server. */
+    suspend fun updateProfile(name: String? = null, defaultCurrency: String? = null): AppResult<User> {
+        val fields = AuthValidation.profileErrors(name, defaultCurrency)
+        if (fields.isNotEmpty()) {
+            return AppResult.Failure(
+                AppError.Validation("Please fix the highlighted fields.", fields),
+            )
+        }
+        val request = UpdateProfileRequest(name?.let(AuthValidation::normalizeName), defaultCurrency?.uppercase())
+        return api.updateProfile(request).onSuccess { updateUser(it) }
+    }
 
     suspend fun logout() {
         // Best effort: the session ends locally even if the server can't be reached.

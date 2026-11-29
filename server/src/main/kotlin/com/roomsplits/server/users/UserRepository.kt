@@ -9,6 +9,7 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -31,6 +32,16 @@ class UserRepository(private val db: AppDatabase, private val clock: Clock) {
             it[updatedAt] = now.toDb()
         }
         User(id.toString(), name, email, currency, now)
+    }
+
+    /** Changes only the non-null fields; returns null if the user no longer exists. */
+    suspend fun update(id: Uuid, name: String?, currency: String?): User? = db.query {
+        UsersTable.update({ UsersTable.id eq id }) {
+            name?.let { value -> it[UsersTable.name] = value }
+            currency?.let { value -> it[defaultCurrency] = value }
+            it[updatedAt] = clock.now().toDb()
+        }
+        UsersTable.selectAll().where { UsersTable.id eq id }.singleOrNull()?.toRecord()?.user
     }
 
     suspend fun findByEmail(email: String): UserRecord? = db.query {

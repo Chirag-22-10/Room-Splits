@@ -18,3 +18,7 @@ data class AuthTokens(val accessToken: String, val refreshToken: String, val acc
 
 @Serializable
 data class AuthResponse(val user: User, val tokens: AuthTokens)
+
+/** Only the fields that are present are changed. */
+@Serializable
+data class UpdateProfileRequest(val name: String? = null, val defaultCurrency: String? = null)

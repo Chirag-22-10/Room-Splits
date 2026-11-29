@@ -45,4 +45,11 @@ class AuthValidationTest {
         assertEquals(2, AuthValidation.passwordStrength("splitwise1"))
         assertEquals(3, AuthValidation.passwordStrength("Split-Wise-2026"))
     }
+
+    @Test
+    fun profileUpdatesValidateOnlyPresentFields() {
+        assertTrue(AuthValidation.profileErrors(null, null).isEmpty())
+        assertTrue(AuthValidation.profileErrors("Asha", "usd").isEmpty())
+        assertEquals(setOf("name", "defaultCurrency"), AuthValidation.profileErrors(" ", "XYZ").keys)
+    }
 }

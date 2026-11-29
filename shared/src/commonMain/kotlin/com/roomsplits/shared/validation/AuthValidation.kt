@@ -1,5 +1,7 @@
 package com.roomsplits.shared.validation
 
+import com.roomsplits.shared.model.Currencies
+
 /**
  * Input rules shared by the server (authoritative) and the client forms (instant feedback).
  * Each function returns a user-facing problem, or null when the value is fine.
@@ -53,6 +55,14 @@ object AuthValidation {
             password.any { !it.isLetterOrDigit() },
         ).count { it }
         return if (password.length >= 12 && variety >= 3) 3 else 2
+    }
+
+    fun currencyError(code: String): String? =
+        if (Currencies.isSupported(code)) null else "Choose a currency from the list."
+
+    fun profileErrors(name: String?, currency: String?): Map<String, String> = buildMap {
+        name?.let { nameError(it) }?.let { put("name", it) }
+        currency?.let { currencyError(it) }?.let { put("defaultCurrency", it) }
     }
 
     fun signupErrors(name: String, email: String, password: String): Map<String, String> = buildMap {
