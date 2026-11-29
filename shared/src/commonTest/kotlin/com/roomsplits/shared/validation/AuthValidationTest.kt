@@ -37,4 +37,12 @@ class AuthValidationTest {
         assertEquals(setOf("name", "email", "password"), errors.keys)
         assertTrue(AuthValidation.signupErrors("Asha", "asha@example.com", "goodpass1").isEmpty())
     }
+
+    @Test
+    fun passwordStrengthGrowsWithLengthAndVariety() {
+        assertEquals(0, AuthValidation.passwordStrength(""))
+        assertEquals(1, AuthValidation.passwordStrength("abc"))
+        assertEquals(2, AuthValidation.passwordStrength("splitwise1"))
+        assertEquals(3, AuthValidation.passwordStrength("Split-Wise-2026"))
+    }
 }

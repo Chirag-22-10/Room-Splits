@@ -42,6 +42,19 @@ object AuthValidation {
         else -> null
     }
 
+    /** 0 = empty, 1 = weak, 2 = fair, 3 = strong. A hint for the user; [passwordError] is the actual rule. */
+    fun passwordStrength(password: String): Int {
+        if (password.isEmpty()) return 0
+        if (passwordError(password) != null) return 1
+        val variety = listOf(
+            password.any(Char::isLowerCase),
+            password.any(Char::isUpperCase),
+            password.any(Char::isDigit),
+            password.any { !it.isLetterOrDigit() },
+        ).count { it }
+        return if (password.length >= 12 && variety >= 3) 3 else 2
+    }
+
     fun signupErrors(name: String, email: String, password: String): Map<String, String> = buildMap {
         nameError(name)?.let { put("name", it) }
         emailError(email)?.let { put("email", it) }
