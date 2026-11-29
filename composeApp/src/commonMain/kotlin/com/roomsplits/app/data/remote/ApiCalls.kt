@@ -38,7 +38,8 @@ suspend fun HttpResponse.toAppError(): AppError {
     val message = body?.message
     return when (status.value) {
         400, 422 -> AppError.Validation(message ?: "Please check what you entered.", body?.fields.orEmpty())
-        401 -> AppError.Unauthorized
+        401 -> message?.let { AppError.Unauthorized(it) } ?: AppError.Unauthorized()
+        429 -> message?.let { AppError.TooManyRequests(it) } ?: AppError.TooManyRequests()
         403 -> message?.let { AppError.Forbidden(it) } ?: AppError.Forbidden()
         404 -> message?.let { AppError.NotFound(it) } ?: AppError.NotFound()
         409 -> AppError.Conflict(message ?: "That conflicts with a change someone else made. Refresh and try again.")
