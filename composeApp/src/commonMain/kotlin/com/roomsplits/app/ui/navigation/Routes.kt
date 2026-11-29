@@ -26,6 +26,9 @@ import kotlin.reflect.KClass
 
 @Serializable data class GroupDetailRoute(val groupId: String)
 
+/** Adds an expense to [groupId], or edits [expenseId] when set. */
+@Serializable data class ExpenseEditorRoute(val groupId: String, val expenseId: String? = null)
+
 enum class TopLevelDestination(
     val label: String,
     val route: Any,
