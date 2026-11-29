@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -18,6 +20,10 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GroupOff
 import androidx.compose.material.icons.outlined.Handshake
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.PersonRemove
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -30,6 +36,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -37,14 +44,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roomsplits.app.ui.components.AppCard
+import com.roomsplits.app.ui.components.AppTextField
 import com.roomsplits.app.ui.components.Avatar
 import com.roomsplits.app.ui.components.EmptyState
+import com.roomsplits.app.ui.components.ErrorBanner
 import com.roomsplits.app.ui.components.GroupTile
 import com.roomsplits.app.ui.components.Pill
+import com.roomsplits.app.ui.components.SecondaryButton
 import com.roomsplits.app.ui.mvi.CollectEffects
 import com.roomsplits.app.ui.theme.spacing
 import com.roomsplits.shared.model.Group
@@ -134,6 +147,75 @@ fun GroupDetailContent(
             }
         }
     }
+    state.addMember?.let { AddMemberDialog(it, onIntent) }
+    state.confirmRemove?.let { member ->
+        AlertDialog(
+            onDismissRequest = { onIntent(GroupDetailIntent.DismissRemoveMember) },
+            title = { Text("Remove ${member.name}?") },
+            text = { Text("They'll no longer see this group. Expenses they were part of stay as they are.") },
+            confirmButton = {
+                TextButton(
+                    onClick = { onIntent(GroupDetailIntent.ConfirmRemoveMember) },
+                    enabled = !state.removing,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(onClick = { onIntent(GroupDetailIntent.DismissRemoveMember) }, enabled = !state.removing) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun AddMemberDialog(form: AddMemberForm, onIntent: (GroupDetailIntent) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onIntent(GroupDetailIntent.DismissAddMember) },
+        title = { Text("Add people") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md)) {
+                Text(
+                    "If they already use Room Splits, their email adds them straight away. " +
+                        "Otherwise they join as a placeholder you can invite later.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ErrorBanner(form.formError)
+                AppTextField(
+                    value = form.name,
+                    onValueChange = { onIntent(GroupDetailIntent.AddMemberNameChanged(it)) },
+                    label = "Name",
+                    error = form.nameError,
+                    enabled = !form.saving,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Next,
+                    ),
+                )
+                AppTextField(
+                    value = form.email,
+                    onValueChange = { onIntent(GroupDetailIntent.AddMemberEmailChanged(it)) },
+                    label = "Email (optional)",
+                    error = form.emailError,
+                    enabled = !form.saving,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onIntent(GroupDetailIntent.SubmitAddMember) }),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onIntent(GroupDetailIntent.SubmitAddMember) }, enabled = !form.saving) {
+                Text(if (form.saving) "Adding…" else "Add")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                onIntent(GroupDetailIntent.DismissAddMember)
+            }, enabled = !form.saving) { Text("Cancel") }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -181,7 +263,7 @@ private fun GroupBody(group: Group, state: GroupDetailState, onIntent: (GroupDet
                             message = "Balances appear here once expenses are added.",
                         )
 
-                        GroupTab.Members -> MemberList(group.members, state.currentUserId)
+                        GroupTab.Members -> MemberList(group.members, state.currentUserId, onIntent)
                     }
                 }
             }
@@ -211,8 +293,14 @@ private fun GroupHeader(group: Group, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MemberList(members: List<Member>, currentUserId: String?) {
+private fun MemberList(members: List<Member>, currentUserId: String?, onIntent: (GroupDetailIntent) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
+        SecondaryButton(
+            text = "Add people",
+            onClick = { onIntent(GroupDetailIntent.OpenAddMember) },
+            leadingIcon = Icons.Outlined.PersonAdd,
+            modifier = Modifier.padding(bottom = MaterialTheme.spacing.sm),
+        )
         members.forEach { member ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -242,6 +330,11 @@ private fun MemberList(members: List<Member>, currentUserId: String?) {
                         container = MaterialTheme.colorScheme.surfaceContainerHighest,
                         content = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (member.role != MemberRole.OWNER) {
+                    IconButton(onClick = { onIntent(GroupDetailIntent.AskRemoveMember(member)) }) {
+                        Icon(Icons.Outlined.PersonRemove, contentDescription = "Remove ${member.name}")
+                    }
                 }
             }
         }

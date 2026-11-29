@@ -5,6 +5,7 @@ import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.ui.mvi.MviViewModel
 import com.roomsplits.shared.model.Group
+import com.roomsplits.shared.model.Member
 import com.roomsplits.shared.result.AppError
 import com.roomsplits.shared.result.AppResult
 import kotlinx.coroutines.launch
@@ -21,12 +22,42 @@ data class GroupDetailState(
     val loadError: String? = null,
     val refreshing: Boolean = false,
     val tab: GroupTab = GroupTab.Expenses,
+    /** Non-null while the "Add people" dialog is open. */
+    val addMember: AddMemberForm? = null,
+    /** Non-null while asking to confirm a removal. */
+    val confirmRemove: Member? = null,
+    val removing: Boolean = false,
+)
+
+data class AddMemberForm(
+    val name: String = "",
+    val email: String = "",
+    val nameError: String? = null,
+    val emailError: String? = null,
+    val formError: String? = null,
+    val saving: Boolean = false,
 )
 
 sealed interface GroupDetailIntent {
     data class SelectTab(val tab: GroupTab) : GroupDetailIntent
 
     data object Refresh : GroupDetailIntent
+
+    data object OpenAddMember : GroupDetailIntent
+
+    data class AddMemberNameChanged(val value: String) : GroupDetailIntent
+
+    data class AddMemberEmailChanged(val value: String) : GroupDetailIntent
+
+    data object SubmitAddMember : GroupDetailIntent
+
+    data object DismissAddMember : GroupDetailIntent
+
+    data class AskRemoveMember(val member: Member) : GroupDetailIntent
+
+    data object ConfirmRemoveMember : GroupDetailIntent
+
+    data object DismissRemoveMember : GroupDetailIntent
 }
 
 sealed interface GroupDetailEffect {
@@ -48,7 +79,84 @@ class GroupDetailViewModel(groupId: String, private val groups: GroupRepository,
 
     override fun onIntent(intent: GroupDetailIntent) = when (intent) {
         is GroupDetailIntent.SelectTab -> setState { copy(tab = intent.tab) }
+
         GroupDetailIntent.Refresh -> refresh(userInitiated = true)
+
+        GroupDetailIntent.OpenAddMember -> setState { copy(addMember = AddMemberForm()) }
+
+        is GroupDetailIntent.AddMemberNameChanged -> updateForm {
+            copy(name = intent.value, nameError = null, formError = null)
+        }
+
+        is GroupDetailIntent.AddMemberEmailChanged -> updateForm {
+            copy(email = intent.value, emailError = null, formError = null)
+        }
+
+        GroupDetailIntent.SubmitAddMember -> addMember()
+
+        GroupDetailIntent.DismissAddMember -> setState {
+            if (addMember?.saving ==
+                true
+            ) {
+                this
+            } else {
+                copy(addMember = null)
+            }
+        }
+
+        is GroupDetailIntent.AskRemoveMember -> setState { copy(confirmRemove = intent.member) }
+
+        GroupDetailIntent.ConfirmRemoveMember -> removeMember()
+
+        GroupDetailIntent.DismissRemoveMember -> setState { if (removing) this else copy(confirmRemove = null) }
+    }
+
+    private fun updateForm(change: AddMemberForm.() -> AddMemberForm) =
+        setState { copy(addMember = addMember?.change()) }
+
+    private fun addMember() {
+        val form = currentState.addMember ?: return
+        if (form.saving) return
+        updateForm { copy(saving = true, formError = null) }
+        viewModelScope.launch {
+            when (val result = groups.addMember(currentState.groupId, form.name, form.email)) {
+                is AppResult.Success -> {
+                    setState { copy(addMember = null) }
+                    val added = result.value.members.lastOrNull()?.name ?: form.name
+                    sendEffect(GroupDetailEffect.ShowMessage("$added added to the group"))
+                }
+
+                is AppResult.Failure -> {
+                    val fields = (result.error as? AppError.Validation)?.fields.orEmpty()
+                    updateForm {
+                        copy(
+                            saving = false,
+                            nameError = fields["name"],
+                            emailError = fields["email"],
+                            formError = result.error.message.takeIf { fields.isEmpty() },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun removeMember() {
+        val member = currentState.confirmRemove ?: return
+        if (currentState.removing) return
+        setState { copy(removing = true) }
+        viewModelScope.launch {
+            val result = groups.removeMember(currentState.groupId, member.id)
+            setState { copy(removing = false, confirmRemove = null) }
+            sendEffect(
+                GroupDetailEffect.ShowMessage(
+                    when (result) {
+                        is AppResult.Success -> "${member.name} was removed"
+                        is AppResult.Failure -> result.error.message
+                    },
+                ),
+            )
+        }
     }
 
     private fun refresh(userInitiated: Boolean) {
