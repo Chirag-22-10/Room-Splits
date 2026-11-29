@@ -21,6 +21,8 @@ import kotlin.reflect.KClass
 
 @Serializable data object AccountRoute
 
+@Serializable data object CreateGroupRoute
+
 @Serializable data class GroupDetailRoute(val groupId: String)
 
 enum class TopLevelDestination(

@@ -16,6 +16,7 @@ import com.roomsplits.app.ui.screens.PlaceholderScreen
 import com.roomsplits.app.ui.screens.account.AccountScreen
 import com.roomsplits.app.ui.screens.auth.LoginScreen
 import com.roomsplits.app.ui.screens.auth.SignupScreen
+import com.roomsplits.app.ui.screens.groups.GroupsScreen
 
 /**
  * Signed-out and signed-in users get separate navigation hosts. When the session changes the whole
@@ -58,10 +59,13 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
     ) {
         NavHost(navController = navController, startDestination = GroupsRoute) {
             composable<GroupsRoute> {
-                PlaceholderScreen(
-                    title = "Groups",
-                    primaryAction = "Open sample group" to { navController.navigate(GroupDetailRoute("sample")) },
+                GroupsScreen(
+                    onOpenGroup = { navController.navigate(GroupDetailRoute(it)) },
+                    onCreateGroup = { navController.navigate(CreateGroupRoute) },
                 )
+            }
+            composable<CreateGroupRoute> {
+                PlaceholderScreen(title = "New group", onBack = navController::navigateUp)
             }
             composable<ActivityRoute> { PlaceholderScreen(title = "Activity") }
             composable<AccountRoute> { AccountScreen() }
