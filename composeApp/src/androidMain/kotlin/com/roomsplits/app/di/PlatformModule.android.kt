@@ -6,9 +6,11 @@ import com.roomsplits.app.data.db.SqlDriverFactory
 import com.roomsplits.shared.AppInfo
 import com.roomsplits.shared.platformName
 import org.koin.android.ext.koin.androidContext
+import com.roomsplits.app.data.remote.androidAppConfig
 import org.koin.dsl.module
 
 actual val platformModule = module {
     single { PlatformInfo(platform = platformName(), appVersion = AppInfo.VERSION) }
+    single { androidAppConfig(androidContext()) }
     single<SqlDriverFactory> { AndroidSqlDriverFactory(androidContext()) }
 }
