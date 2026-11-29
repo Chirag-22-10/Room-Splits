@@ -21,7 +21,8 @@ import kotlin.reflect.KClass
 
 @Serializable data object AccountRoute
 
-@Serializable data object CreateGroupRoute
+/** Creates a group when [groupId] is null, otherwise edits it. */
+@Serializable data class GroupEditorRoute(val groupId: String? = null)
 
 @Serializable data class GroupDetailRoute(val groupId: String)
 

@@ -2,9 +2,10 @@ package com.roomsplits.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -61,26 +62,22 @@ fun MemberStack(members: List<Member>, modifier: Modifier = Modifier, max: Int =
     val extra = members.size - shown.size
     val ring = MaterialTheme.colorScheme.surfaceContainerLow
     Row(
+        // Negative spacing overlaps the avatars without leaving unused width behind them.
+        horizontalArrangement = Arrangement.spacedBy(-(size / 3)),
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.clearAndSetSemantics {
             contentDescription = "${members.size} members: ${members.joinToString { it.name }}"
         },
     ) {
-        shown.forEachIndexed { index, member ->
-            Avatar(
-                name = member.name,
-                size = size,
-                modifier = Modifier
-                    .offset(x = -(size / 3) * index)
-                    .border(2.dp, ring, CircleShape),
-            )
+        shown.forEach { member ->
+            Avatar(name = member.name, size = size, modifier = Modifier.border(2.dp, ring, CircleShape))
         }
         if (extra > 0) {
             Text(
                 "+$extra",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.offset(x = -(size / 3) * (shown.size - 1) + 4.dp),
+                modifier = Modifier.padding(start = size / 3 + 4.dp),
             )
         }
     }

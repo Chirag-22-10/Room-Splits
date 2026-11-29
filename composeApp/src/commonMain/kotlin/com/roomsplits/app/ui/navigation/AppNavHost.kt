@@ -16,6 +16,7 @@ import com.roomsplits.app.ui.screens.PlaceholderScreen
 import com.roomsplits.app.ui.screens.account.AccountScreen
 import com.roomsplits.app.ui.screens.auth.LoginScreen
 import com.roomsplits.app.ui.screens.auth.SignupScreen
+import com.roomsplits.app.ui.screens.groups.GroupEditorScreen
 import com.roomsplits.app.ui.screens.groups.GroupsScreen
 
 /**
@@ -61,11 +62,17 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
             composable<GroupsRoute> {
                 GroupsScreen(
                     onOpenGroup = { navController.navigate(GroupDetailRoute(it)) },
-                    onCreateGroup = { navController.navigate(CreateGroupRoute) },
+                    onCreateGroup = { navController.navigate(GroupEditorRoute()) },
                 )
             }
-            composable<CreateGroupRoute> {
-                PlaceholderScreen(title = "New group", onBack = navController::navigateUp)
+            composable<GroupEditorRoute> { entry ->
+                GroupEditorScreen(
+                    groupId = entry.toRoute<GroupEditorRoute>().groupId,
+                    onOpenGroup = { id ->
+                        navController.navigate(GroupDetailRoute(id)) { popUpTo<GroupEditorRoute> { inclusive = true } }
+                    },
+                    onDone = navController::navigateUp,
+                )
             }
             composable<ActivityRoute> { PlaceholderScreen(title = "Activity") }
             composable<AccountRoute> { AccountScreen() }
