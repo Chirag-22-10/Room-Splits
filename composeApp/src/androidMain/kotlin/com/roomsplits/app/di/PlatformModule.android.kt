@@ -1,6 +1,8 @@
 package com.roomsplits.app.di
 
 import com.roomsplits.app.PlatformInfo
+import com.roomsplits.app.data.auth.KeystoreTokenStorage
+import com.roomsplits.app.data.auth.TokenStorage
 import com.roomsplits.app.data.db.AndroidSqlDriverFactory
 import com.roomsplits.app.data.db.SqlDriverFactory
 import com.roomsplits.app.data.remote.androidAppConfig
@@ -13,4 +15,5 @@ actual val platformModule = module {
     single { PlatformInfo(platform = platformName(), appVersion = AppInfo.VERSION) }
     single { androidAppConfig(androidContext()) }
     single<SqlDriverFactory> { AndroidSqlDriverFactory(androidContext()) }
+    single<TokenStorage> { KeystoreTokenStorage(androidContext()) }
 }
