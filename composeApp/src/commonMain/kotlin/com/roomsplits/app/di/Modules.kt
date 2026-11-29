@@ -1,15 +1,47 @@
 package com.roomsplits.app.di
 
+import com.roomsplits.app.data.auth.SessionTokens
+import com.roomsplits.app.data.db.DatabaseProvider
+import com.roomsplits.app.data.remote.AuthApi
+import com.roomsplits.app.data.remote.HealthApi
+import com.roomsplits.app.data.remote.SessionAuth
+import com.roomsplits.app.data.remote.createHttpClient
+import com.roomsplits.app.data.remote.platformHttpEngine
+import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.ui.screens.account.AccountViewModel
+import com.roomsplits.app.ui.screens.auth.LoginViewModel
+import com.roomsplits.app.ui.screens.auth.SignupViewModel
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
-/** Platform-specific bindings (Android Context, Keychain, browser storage...). */
+/** Platform-specific bindings: PlatformInfo, AppConfig, SqlDriverFactory, TokenStorage. */
 expect val platformModule: Module
+
+val networkModule = module {
+    single {
+        val scope = this
+        createHttpClient(
+            engine = platformHttpEngine(),
+            config = get(),
+            session = SessionAuth(tokens = get(), listener = lazy { scope.get<AuthRepository>() }),
+        )
+    }
+    singleOf(::HealthApi)
+    singleOf(::AuthApi)
+}
+
+val dataModule = module {
+    singleOf(::DatabaseProvider)
+    singleOf(::SessionTokens)
+    singleOf(::AuthRepository)
+}
 
 val viewModelModule = module {
     viewModelOf(::AccountViewModel)
+    viewModelOf(::LoginViewModel)
+    viewModelOf(::SignupViewModel)
 }
 
-fun appModules(): List<Module> = listOf(platformModule, viewModelModule)
+fun appModules(): List<Module> = listOf(platformModule, networkModule, dataModule, viewModelModule)

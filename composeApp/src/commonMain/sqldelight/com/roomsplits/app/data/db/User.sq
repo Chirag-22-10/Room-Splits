@@ -1,0 +1,18 @@
+-- People the signed-in user shares groups with (and the user themself).
+CREATE TABLE user_entity (
+    id TEXT NOT NULL PRIMARY KEY,
+    updated_at INTEGER NOT NULL,
+    json TEXT NOT NULL
+);
+
+upsert:
+INSERT OR REPLACE INTO user_entity(id, updated_at, json) VALUES (?, ?, ?);
+
+selectById:
+SELECT json FROM user_entity WHERE id = ?;
+
+selectAll:
+SELECT json FROM user_entity;
+
+deleteAll:
+DELETE FROM user_entity;

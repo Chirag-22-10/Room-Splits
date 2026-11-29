@@ -12,6 +12,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -26,12 +28,16 @@ import com.roomsplits.app.ui.theme.spacing
 @Composable
 fun PlaceholderScreen(
     title: String,
+    modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     message: String? = null,
+    snackbarHostState: SnackbarHostState? = null,
     primaryAction: Pair<String, () -> Unit>? = null,
     secondaryAction: Pair<String, () -> Unit>? = null,
 ) {
     Scaffold(
+        modifier = modifier,
+        snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
         topBar = {
             TopAppBar(
                 title = { Text(title) },
@@ -52,7 +58,11 @@ fun PlaceholderScreen(
         ) {
             Text("$title is coming soon", style = MaterialTheme.typography.titleMedium)
             message?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             val buttonWidth = Modifier.widthIn(max = 360.dp)
             primaryAction?.let { (label, action) -> PrimaryButton(label, onClick = action, modifier = buttonWidth) }

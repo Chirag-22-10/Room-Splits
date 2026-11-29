@@ -1,0 +1,18 @@
+-- Activity feed entries, newest first.
+CREATE TABLE activity_entity (
+    id TEXT NOT NULL PRIMARY KEY,
+    group_id TEXT,
+    created_at INTEGER NOT NULL,
+    json TEXT NOT NULL
+);
+
+CREATE INDEX activity_by_time ON activity_entity(created_at);
+
+upsert:
+INSERT OR REPLACE INTO activity_entity(id, group_id, created_at, json) VALUES (?, ?, ?, ?);
+
+selectRecent:
+SELECT json FROM activity_entity ORDER BY created_at DESC LIMIT :limit;
+
+deleteAll:
+DELETE FROM activity_entity;

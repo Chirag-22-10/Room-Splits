@@ -1,0 +1,22 @@
+-- Groups with their members embedded in the JSON payload.
+CREATE TABLE group_entity (
+    id TEXT NOT NULL PRIMARY KEY,
+    updated_at INTEGER NOT NULL,
+    archived INTEGER NOT NULL DEFAULT 0,
+    json TEXT NOT NULL
+);
+
+upsert:
+INSERT OR REPLACE INTO group_entity(id, updated_at, archived, json) VALUES (?, ?, ?, ?);
+
+selectActive:
+SELECT json FROM group_entity WHERE archived = 0 ORDER BY updated_at DESC;
+
+selectById:
+SELECT json FROM group_entity WHERE id = ?;
+
+deleteById:
+DELETE FROM group_entity WHERE id = ?;
+
+deleteAll:
+DELETE FROM group_entity;
