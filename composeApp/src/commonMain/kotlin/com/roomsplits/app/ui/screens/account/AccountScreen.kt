@@ -12,9 +12,15 @@ fun AccountScreen(
     viewModel: AccountViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val server = when (state.serverStatus) {
+        ServerStatus.Checking -> "Checking server…"
+        ServerStatus.Online -> "Server online"
+        ServerStatus.Offline -> "Server unreachable"
+    }
     PlaceholderScreen(
         title = "Account",
-        message = state.versionLabel,
+        message = "${state.versionLabel}\n$server",
+        primaryAction = "Check server again" to viewModel::checkServer,
         secondaryAction = "Log out" to onLogOut,
     )
 }
