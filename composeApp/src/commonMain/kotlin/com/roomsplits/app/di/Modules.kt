@@ -9,6 +9,7 @@ import com.roomsplits.app.data.remote.createHttpClient
 import com.roomsplits.app.data.remote.platformHttpEngine
 import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.ui.screens.account.AccountViewModel
+import com.roomsplits.app.ui.screens.auth.LoginViewModel
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
@@ -38,6 +39,7 @@ val dataModule = module {
 
 val viewModelModule = module {
     viewModelOf(::AccountViewModel)
+    viewModelOf(::LoginViewModel)
 }
 
 fun appModules(): List<Module> = listOf(platformModule, networkModule, dataModule, viewModelModule)

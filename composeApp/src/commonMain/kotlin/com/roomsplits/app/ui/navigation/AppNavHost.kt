@@ -13,6 +13,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.roomsplits.app.ui.screens.PlaceholderScreen
 import com.roomsplits.app.ui.screens.account.AccountScreen
+import com.roomsplits.app.ui.screens.auth.LoginScreen
 
 @Composable
 fun AppNavHost(navController: NavHostController = rememberNavController()) {
@@ -32,10 +33,9 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
         NavHost(navController = navController, startDestination = AuthGraph) {
             navigation<AuthGraph>(startDestination = LoginRoute) {
                 composable<LoginRoute> {
-                    PlaceholderScreen(
-                        title = "Log in",
-                        primaryAction = "Continue" to { navController.navigateToMain() },
-                        secondaryAction = "Create an account" to { navController.navigate(SignupRoute) },
+                    LoginScreen(
+                        onLoggedIn = navController::navigateToMain,
+                        onCreateAccount = { navController.navigate(SignupRoute) },
                     )
                 }
                 composable<SignupRoute> {
