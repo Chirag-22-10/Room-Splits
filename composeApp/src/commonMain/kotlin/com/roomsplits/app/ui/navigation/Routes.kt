@@ -1,0 +1,35 @@
+package com.roomsplits.app.ui.navigation
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.ui.graphics.vector.ImageVector
+import kotlinx.serialization.Serializable
+import kotlin.reflect.KClass
+
+@Serializable data object AuthGraph
+@Serializable data object LoginRoute
+@Serializable data object SignupRoute
+
+@Serializable data object MainGraph
+@Serializable data object GroupsRoute
+@Serializable data object ActivityRoute
+@Serializable data object AccountRoute
+
+@Serializable data class GroupDetailRoute(val groupId: String)
+
+enum class TopLevelDestination(
+    val label: String,
+    val route: Any,
+    val routeClass: KClass<*>,
+    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+) {
+    Groups("Groups", GroupsRoute, GroupsRoute::class, Icons.Outlined.Groups, Icons.Filled.Groups),
+    Activity("Activity", ActivityRoute, ActivityRoute::class, Icons.Outlined.Timeline, Icons.Filled.Timeline),
+    Account("Account", AccountRoute, AccountRoute::class, Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle),
+}
