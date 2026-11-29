@@ -19,6 +19,10 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -30,9 +34,14 @@ fun AdaptiveNavigationScaffold(
     showNavigation: Boolean,
     selected: TopLevelDestination?,
     onSelect: (TopLevelDestination) -> Unit,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Moving (not recreating) the content keeps screen state when the window crosses the breakpoint.
+    val currentContent by rememberUpdatedState(content)
+    val movableContent = remember { movableContentOf { currentContent() } }
+
+    BoxWithConstraints(modifier.fillMaxSize()) {
         if (maxWidth >= RailBreakpoint) {
             Row(Modifier.fillMaxSize()) {
                 if (showNavigation) {
@@ -47,7 +56,7 @@ fun AdaptiveNavigationScaffold(
                         }
                     }
                 }
-                Box(Modifier.weight(1f)) { content() }
+                Box(Modifier.weight(1f)) { movableContent() }
             }
         } else {
             Scaffold(
@@ -67,7 +76,7 @@ fun AdaptiveNavigationScaffold(
                     }
                 },
             ) { padding ->
-                Box(Modifier.padding(padding).consumeWindowInsets(padding)) { content() }
+                Box(Modifier.padding(padding).consumeWindowInsets(padding)) { movableContent() }
             }
         }
     }

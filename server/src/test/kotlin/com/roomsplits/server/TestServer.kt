@@ -14,7 +14,8 @@ import kotlin.uuid.Uuid
 fun testConfig() = ServerConfig(
     port = 0,
     database = DatabaseConfig(
-        url = "jdbc:h2:mem:${Uuid.random()};MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1",
+        url = "jdbc:h2:mem:${Uuid.random()};MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;" +
+            "DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1",
         user = "sa",
         password = "",
         maxPoolSize = 4,

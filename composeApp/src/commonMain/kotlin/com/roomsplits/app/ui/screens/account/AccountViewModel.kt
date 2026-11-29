@@ -9,10 +9,7 @@ import kotlinx.coroutines.launch
 
 enum class ServerStatus { Checking, Online, Offline }
 
-data class AccountState(
-    val versionLabel: String,
-    val serverStatus: ServerStatus = ServerStatus.Checking,
-)
+data class AccountState(val versionLabel: String, val serverStatus: ServerStatus = ServerStatus.Checking)
 
 sealed interface AccountIntent {
     data object CheckServer : AccountIntent
@@ -22,12 +19,10 @@ sealed interface AccountEffect {
     data class ShowMessage(val message: String) : AccountEffect
 }
 
-class AccountViewModel(
-    platformInfo: PlatformInfo,
-    private val healthApi: HealthApi,
-) : MviViewModel<AccountState, AccountIntent, AccountEffect>(
-    AccountState(versionLabel = "Version ${platformInfo.appVersion} · ${platformInfo.platform}"),
-) {
+class AccountViewModel(platformInfo: PlatformInfo, private val healthApi: HealthApi) :
+    MviViewModel<AccountState, AccountIntent, AccountEffect>(
+        AccountState(versionLabel = "Version ${platformInfo.appVersion} · ${platformInfo.platform}"),
+    ) {
     init {
         checkServer(announce = false)
     }
@@ -45,7 +40,13 @@ class AccountViewModel(
             if (announce) {
                 sendEffect(
                     AccountEffect.ShowMessage(
-                        if (status == ServerStatus.Online) "Server is online" else (result as AppResult.Failure).error.message,
+                        if (status ==
+                            ServerStatus.Online
+                        ) {
+                            "Server is online"
+                        } else {
+                            (result as AppResult.Failure).error.message
+                        },
                     ),
                 )
             }

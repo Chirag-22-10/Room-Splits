@@ -19,6 +19,9 @@ flyway = "13.13.0"
 hikari = "7.1.0"
 postgresql = "42.7.15"
 h2 = "2.5.252"
+spotless = "8.12.0"
+ktlint = "1.8.0"
+compose-rules = "0.6.8"
 android-compileSdk = "37"
 android-minSdk = "24"
 android-targetSdk = "37"
@@ -84,3 +87,4 @@ composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "compose-mu
 composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

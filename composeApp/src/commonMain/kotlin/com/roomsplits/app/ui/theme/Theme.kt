@@ -12,10 +12,7 @@ private val LocalSpacing = staticCompositionLocalOf { Spacing() }
 private val LocalAmountTypography = staticCompositionLocalOf { AppAmountTypography }
 
 @Composable
-fun RoomSplitsTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
+fun RoomSplitsTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalExtendedColors provides if (darkTheme) DarkExtendedColors else LightExtendedColors,
         LocalSpacing provides Spacing(),

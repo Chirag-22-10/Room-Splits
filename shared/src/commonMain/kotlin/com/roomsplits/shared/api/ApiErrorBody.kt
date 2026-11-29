@@ -4,11 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** JSON body the server returns for every non-2xx response. */
 @Serializable
-data class ApiErrorBody(
-    val code: String,
-    val message: String,
-    val fields: Map<String, String> = emptyMap(),
-)
+data class ApiErrorBody(val code: String, val message: String, val fields: Map<String, String> = emptyMap())
 
 object ApiErrorCode {
     const val VALIDATION = "validation"

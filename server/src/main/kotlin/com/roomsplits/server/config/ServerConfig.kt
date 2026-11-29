@@ -2,12 +2,7 @@ package com.roomsplits.server.config
 
 import com.roomsplits.shared.AppInfo
 
-data class DatabaseConfig(
-    val url: String,
-    val user: String,
-    val password: String,
-    val maxPoolSize: Int = 10,
-)
+data class DatabaseConfig(val url: String, val user: String, val password: String, val maxPoolSize: Int = 10)
 
 data class ServerConfig(
     val port: Int,

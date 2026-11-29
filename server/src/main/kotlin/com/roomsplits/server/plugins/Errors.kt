@@ -31,8 +31,7 @@ class ForbiddenException(message: String = "You don't have access to this.") :
 class ResourceNotFoundException(message: String = "We couldn't find that.") :
     ApiException(HttpStatusCode.NotFound, ApiErrorCode.NOT_FOUND, message)
 
-class ConflictException(message: String) :
-    ApiException(HttpStatusCode.Conflict, ApiErrorCode.CONFLICT, message)
+class ConflictException(message: String) : ApiException(HttpStatusCode.Conflict, ApiErrorCode.CONFLICT, message)
 
 fun Application.configureErrors() {
     install(StatusPages) {

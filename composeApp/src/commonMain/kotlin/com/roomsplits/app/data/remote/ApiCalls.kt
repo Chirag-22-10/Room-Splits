@@ -10,24 +10,22 @@ import kotlinx.serialization.SerializationException
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Runs a network call and turns thrown exceptions into [AppError]s. */
-suspend inline fun <T> apiCall(block: () -> AppResult<T>): AppResult<T> =
-    try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: SerializationException) {
-        AppResult.Failure(AppError.Unexpected())
-    } catch (e: Exception) {
-        AppResult.Failure(AppError.Network)
-    }
+suspend inline fun <T> apiCall(block: () -> AppResult<T>): AppResult<T> = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: SerializationException) {
+    AppResult.Failure(AppError.Unexpected())
+} catch (e: Exception) {
+    AppResult.Failure(AppError.Network)
+}
 
-suspend inline fun <reified T> HttpResponse.toResult(): AppResult<T> =
-    if (status.isSuccess()) {
-        @Suppress("UNCHECKED_CAST")
-        AppResult.Success(if (T::class == Unit::class) Unit as T else body<T>())
-    } else {
-        AppResult.Failure(toAppError())
-    }
+suspend inline fun <reified T> HttpResponse.toResult(): AppResult<T> = if (status.isSuccess()) {
+    @Suppress("UNCHECKED_CAST")
+    AppResult.Success(if (T::class == Unit::class) Unit as T else body<T>())
+} else {
+    AppResult.Failure(toAppError())
+}
 
 suspend fun HttpResponse.toAppError(): AppError {
     val body = try {

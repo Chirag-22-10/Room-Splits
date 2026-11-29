@@ -15,10 +15,7 @@ import io.ktor.client.request.accept
 import io.ktor.http.ContentType
 import io.ktor.serialization.kotlinx.json.json
 
-data class AppConfig(
-    val apiBaseUrl: String,
-    val debug: Boolean,
-)
+data class AppConfig(val apiBaseUrl: String, val debug: Boolean)
 
 expect fun platformHttpEngine(): HttpClientEngine
 

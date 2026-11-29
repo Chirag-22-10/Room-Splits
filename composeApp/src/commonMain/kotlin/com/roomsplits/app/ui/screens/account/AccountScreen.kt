@@ -10,10 +10,7 @@ import com.roomsplits.app.ui.screens.PlaceholderScreen
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun AccountScreen(
-    onLogOut: () -> Unit,
-    viewModel: AccountViewModel = koinViewModel(),
-) {
+fun AccountScreen(onLogOut: () -> Unit, viewModel: AccountViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 

@@ -12,12 +12,17 @@ import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
 
 @Serializable data object AuthGraph
+
 @Serializable data object LoginRoute
+
 @Serializable data object SignupRoute
 
 @Serializable data object MainGraph
+
 @Serializable data object GroupsRoute
+
 @Serializable data object ActivityRoute
+
 @Serializable data object AccountRoute
 
 @Serializable data class GroupDetailRoute(val groupId: String)

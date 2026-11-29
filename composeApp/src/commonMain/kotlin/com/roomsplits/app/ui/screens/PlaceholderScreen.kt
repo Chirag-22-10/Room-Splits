@@ -28,6 +28,7 @@ import com.roomsplits.app.ui.theme.spacing
 @Composable
 fun PlaceholderScreen(
     title: String,
+    modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     message: String? = null,
     snackbarHostState: SnackbarHostState? = null,
@@ -35,6 +36,7 @@ fun PlaceholderScreen(
     secondaryAction: Pair<String, () -> Unit>? = null,
 ) {
     Scaffold(
+        modifier = modifier,
         snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
         topBar = {
             TopAppBar(
@@ -56,7 +58,11 @@ fun PlaceholderScreen(
         ) {
             Text("$title is coming soon", style = MaterialTheme.typography.titleMedium)
             message?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             val buttonWidth = Modifier.widthIn(max = 360.dp)
             primaryAction?.let { (label, action) -> PrimaryButton(label, onClick = action, modifier = buttonWidth) }
