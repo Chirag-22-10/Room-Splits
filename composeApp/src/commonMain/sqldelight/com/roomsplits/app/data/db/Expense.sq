@@ -1,0 +1,31 @@
+-- Expenses with payers and splits embedded in the JSON payload.
+CREATE TABLE expense_entity (
+    id TEXT NOT NULL PRIMARY KEY,
+    group_id TEXT NOT NULL,
+    date TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    json TEXT NOT NULL
+);
+
+CREATE INDEX expense_by_group ON expense_entity(group_id, date);
+
+upsert:
+INSERT OR REPLACE INTO expense_entity(id, group_id, date, updated_at, json) VALUES (?, ?, ?, ?, ?);
+
+selectByGroup:
+SELECT json FROM expense_entity WHERE group_id = ? ORDER BY date DESC, updated_at DESC;
+
+selectAll:
+SELECT json FROM expense_entity ORDER BY date DESC, updated_at DESC;
+
+selectById:
+SELECT json FROM expense_entity WHERE id = ?;
+
+deleteById:
+DELETE FROM expense_entity WHERE id = ?;
+
+deleteByGroup:
+DELETE FROM expense_entity WHERE group_id = ?;
+
+deleteAll:
+DELETE FROM expense_entity;

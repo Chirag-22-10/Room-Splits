@@ -1,0 +1,14 @@
+-- Small key/value store for sync cursors and similar bookkeeping.
+CREATE TABLE meta (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+put:
+INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?);
+
+get:
+SELECT value FROM meta WHERE key = ?;
+
+deleteAll:
+DELETE FROM meta;
