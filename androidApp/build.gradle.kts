@@ -16,8 +16,9 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        val jvm = JavaVersion.toVersion(libs.versions.jvm.get())
+        sourceCompatibility = jvm
+        targetCompatibility = jvm
     }
 
     buildFeatures {
