@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.ui.mvi.MviViewModel
+import com.roomsplits.shared.api.GroupInvite
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
 import com.roomsplits.shared.result.AppError
@@ -27,7 +28,11 @@ data class GroupDetailState(
     /** Non-null while asking to confirm a removal. */
     val confirmRemove: Member? = null,
     val removing: Boolean = false,
+    /** Non-null while the invite dialog is open. */
+    val invite: InviteDialog? = null,
 )
+
+data class InviteDialog(val invite: GroupInvite? = null, val error: String? = null)
 
 data class AddMemberForm(
     val name: String = "",
@@ -58,6 +63,10 @@ sealed interface GroupDetailIntent {
     data object ConfirmRemoveMember : GroupDetailIntent
 
     data object DismissRemoveMember : GroupDetailIntent
+
+    data object OpenInvite : GroupDetailIntent
+
+    data object DismissInvite : GroupDetailIntent
 }
 
 sealed interface GroupDetailEffect {
@@ -109,6 +118,29 @@ class GroupDetailViewModel(groupId: String, private val groups: GroupRepository,
         GroupDetailIntent.ConfirmRemoveMember -> removeMember()
 
         GroupDetailIntent.DismissRemoveMember -> setState { if (removing) this else copy(confirmRemove = null) }
+
+        GroupDetailIntent.OpenInvite -> openInvite()
+
+        GroupDetailIntent.DismissInvite -> setState { copy(invite = null) }
+    }
+
+    private fun openInvite() {
+        setState { copy(invite = InviteDialog()) }
+        viewModelScope.launch {
+            val result = groups.createInvite(currentState.groupId)
+            setState {
+                if (invite == null) {
+                    this // dismissed while loading
+                } else {
+                    copy(
+                        invite = when (result) {
+                            is AppResult.Success -> InviteDialog(invite = result.value)
+                            is AppResult.Failure -> InviteDialog(error = result.error.message)
+                        },
+                    )
+                }
+            }
+        }
     }
 
     private fun updateForm(change: AddMemberForm.() -> AddMemberForm) =

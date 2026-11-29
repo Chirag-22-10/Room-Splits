@@ -26,6 +26,8 @@ data class ServerConfig(
     val corsHosts: List<String>,
     val jwt: JwtConfig,
     val authRequestsPerMinute: Int = 20,
+    /** Where the Web app lives; invite links point here (`<appBaseUrl>/join/CODE`). */
+    val appBaseUrl: String = "http://localhost:3000",
     val bcryptCost: Int = 12,
 ) {
     companion object {
@@ -44,6 +46,7 @@ data class ServerConfig(
                 JwtConfig(secret)
             } ?: JwtConfig(secret = randomSecret(), generated = true),
             authRequestsPerMinute = env["AUTH_REQUESTS_PER_MINUTE"]?.toInt() ?: 20,
+            appBaseUrl = (env["APP_BASE_URL"] ?: "http://localhost:3000").trimEnd('/'),
         )
 
         fun randomSecret(): String = ByteArray(48).also(SecureRandom()::nextBytes)

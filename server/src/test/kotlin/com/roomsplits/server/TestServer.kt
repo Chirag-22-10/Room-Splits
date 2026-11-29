@@ -18,6 +18,9 @@ import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 /** Fresh in-memory H2 (PostgreSQL mode) per test, migrated by Flyway exactly like production. */
@@ -39,9 +42,10 @@ fun testConfig(authRequestsPerMinute: Int = 100) = ServerConfig(
 
 fun serverTest(
     config: ServerConfig = testConfig(),
+    clock: Clock = Clock.System,
     block: suspend ApplicationTestBuilder.(client: HttpClient) -> Unit,
 ) = testApplication {
-    application { module(config) }
+    application { module(config, clock) }
     val client = createClient { install(ContentNegotiation) { json(AppJson) } }
     block(client)
 }
@@ -58,3 +62,12 @@ suspend fun HttpClient.signup(
 ): AuthResponse = post("/auth/signup") { json(SignupRequest(name, email, password)) }.body()
 
 fun HttpRequestBuilder.auth(session: AuthResponse) = bearerAuth(session.tokens.accessToken)
+
+/** A clock tests can move forward. */
+class TestClock(var now: Instant = Clock.System.now()) : Clock {
+    override fun now(): Instant = now
+
+    fun advance(by: Duration) {
+        now += by
+    }
+}

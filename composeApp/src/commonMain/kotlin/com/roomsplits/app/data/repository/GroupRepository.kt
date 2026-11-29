@@ -10,6 +10,8 @@ import com.roomsplits.app.data.remote.GroupApi
 import com.roomsplits.shared.api.AddMemberRequest
 import com.roomsplits.shared.api.AppJson
 import com.roomsplits.shared.api.CreateGroupRequest
+import com.roomsplits.shared.api.GroupInvite
+import com.roomsplits.shared.api.InvitePreview
 import com.roomsplits.shared.api.UpdateGroupRequest
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.GroupType
@@ -18,6 +20,7 @@ import com.roomsplits.shared.result.AppResult
 import com.roomsplits.shared.result.onSuccess
 import com.roomsplits.shared.validation.AuthValidation
 import com.roomsplits.shared.validation.GroupValidation
+import com.roomsplits.shared.validation.InviteCodes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -92,6 +95,20 @@ class GroupRepository(private val api: GroupApi, private val database: DatabaseP
 
     suspend fun removeMember(groupId: String, memberId: String): AppResult<Group> =
         api.removeMember(groupId, memberId).onSuccess { database.get().save(it) }
+
+    suspend fun createInvite(groupId: String): AppResult<GroupInvite> = api.createInvite(groupId)
+
+    suspend fun previewInvite(code: String): AppResult<InvitePreview> = withCode(code) { api.previewInvite(it) }
+
+    /** Joins via an invite code and caches the group so it's ready to open. */
+    suspend fun join(code: String): AppResult<Group> =
+        withCode(code) { api.acceptInvite(it) }.onSuccess { database.get().save(it) }
+
+    private inline fun <T> withCode(raw: String, call: (String) -> AppResult<T>): AppResult<T> {
+        val code =
+            InviteCodes.fromText(raw) ?: return invalid(mapOf("code" to "That doesn't look like an invite code."))
+        return call(code)
+    }
 
     /** Drops a group and everything cached under it (after leaving or deleting it). */
     suspend fun forget(id: String) {

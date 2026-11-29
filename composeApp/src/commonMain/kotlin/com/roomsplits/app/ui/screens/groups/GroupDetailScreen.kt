@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GroupOff
 import androidx.compose.material.icons.outlined.Handshake
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material3.AlertDialog
@@ -42,6 +43,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
@@ -49,7 +51,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.roomsplits.app.platform.rememberShareText
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.AppTextField
 import com.roomsplits.app.ui.components.Avatar
@@ -63,6 +67,8 @@ import com.roomsplits.app.ui.theme.spacing
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
 import com.roomsplits.shared.model.MemberRole
+import com.roomsplits.shared.validation.InviteCodes
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -148,6 +154,18 @@ fun GroupDetailContent(
         }
     }
     state.addMember?.let { AddMemberDialog(it, onIntent) }
+    state.invite?.let { dialog ->
+        val share = rememberShareText()
+        val scope = rememberCoroutineScope()
+        InviteDialog(
+            dialog = dialog,
+            groupName = group?.name.orEmpty(),
+            onShare = { text ->
+                if (!share(text)) scope.launch { snackbarHostState.showSnackbar("Invite link copied") }
+            },
+            onDismiss = { onIntent(GroupDetailIntent.DismissInvite) },
+        )
+    }
     state.confirmRemove?.let { member ->
         AlertDialog(
             onDismissRequest = { onIntent(GroupDetailIntent.DismissRemoveMember) },
@@ -295,12 +313,20 @@ private fun GroupHeader(group: Group, modifier: Modifier = Modifier) {
 @Composable
 private fun MemberList(members: List<Member>, currentUserId: String?, onIntent: (GroupDetailIntent) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-        SecondaryButton(
-            text = "Add people",
-            onClick = { onIntent(GroupDetailIntent.OpenAddMember) },
-            leadingIcon = Icons.Outlined.PersonAdd,
-            modifier = Modifier.padding(bottom = MaterialTheme.spacing.sm),
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
+            SecondaryButton(
+                text = "Add people",
+                onClick = { onIntent(GroupDetailIntent.OpenAddMember) },
+                leadingIcon = Icons.Outlined.PersonAdd,
+                modifier = Modifier.weight(1f),
+            )
+            SecondaryButton(
+                text = "Invite link",
+                onClick = { onIntent(GroupDetailIntent.OpenInvite) },
+                leadingIcon = Icons.Outlined.Link,
+                modifier = Modifier.weight(1f),
+            )
+        }
         members.forEach { member ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -339,4 +365,54 @@ private fun MemberList(members: List<Member>, currentUserId: String?, onIntent: 
             }
         }
     }
+}
+
+@Composable
+private fun InviteDialog(dialog: InviteDialog, groupName: String, onShare: (String) -> Unit, onDismiss: () -> Unit) {
+    val invite = dialog.invite
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Invite people") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md)) {
+                when {
+                    invite != null -> {
+                        Text(
+                            "Anyone with this link or code can join \"$groupName\" after signing in.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            InviteCodes.format(invite.code),
+                            style = MaterialTheme.typography.headlineMedium,
+                            letterSpacing = 4.sp,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        )
+                        Text(
+                            invite.url,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+
+                    dialog.error != null -> ErrorBanner(dialog.error)
+
+                    else -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    invite?.let {
+                        onShare("Join \"$groupName\" on Room Splits: ${it.url} (code ${InviteCodes.format(it.code)})")
+                    }
+                },
+                enabled = invite != null,
+            ) { Text("Share invite") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+    )
 }

@@ -13,11 +13,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -45,6 +47,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun GroupsScreen(
     onOpenGroup: (String) -> Unit,
     onCreateGroup: () -> Unit,
+    onJoinGroup: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: GroupsViewModel = koinViewModel(),
 ) {
@@ -55,7 +58,7 @@ fun GroupsScreen(
             is GroupsEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
         }
     }
-    GroupsContent(state, viewModel::onIntent, onOpenGroup, onCreateGroup, snackbarHostState, modifier)
+    GroupsContent(state, viewModel::onIntent, onOpenGroup, onCreateGroup, snackbarHostState, modifier, onJoinGroup)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,10 +70,20 @@ fun GroupsContent(
     onCreateGroup: () -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
+    onJoinGroup: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text("Groups") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Groups") },
+                actions = {
+                    IconButton(onClick = onJoinGroup) {
+                        Icon(Icons.Outlined.GroupAdd, contentDescription = "Join a group")
+                    }
+                },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (state.groups.isNotEmpty()) {

@@ -2,6 +2,8 @@ package com.roomsplits.app.ui.navigation
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -12,6 +14,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.roomsplits.app.platform.DeepLinks
 import com.roomsplits.app.ui.screens.PlaceholderScreen
 import com.roomsplits.app.ui.screens.account.AccountScreen
 import com.roomsplits.app.ui.screens.auth.LoginScreen
@@ -19,6 +22,7 @@ import com.roomsplits.app.ui.screens.auth.SignupScreen
 import com.roomsplits.app.ui.screens.groups.GroupDetailScreen
 import com.roomsplits.app.ui.screens.groups.GroupEditorScreen
 import com.roomsplits.app.ui.screens.groups.GroupsScreen
+import com.roomsplits.app.ui.screens.groups.JoinGroupScreen
 
 /**
  * Signed-out and signed-in users get separate navigation hosts. When the session changes the whole
@@ -48,6 +52,15 @@ private fun AuthNavHost(navController: NavHostController = rememberNavController
 private fun MainNavHost(navController: NavHostController = rememberNavController()) {
     BindPlatformNavigation(navController)
 
+    // Invite links opened before (or while) signing in are handled once the app is ready.
+    val pendingJoinCode by DeepLinks.pendingJoinCode.collectAsState()
+    LaunchedEffect(pendingJoinCode) {
+        pendingJoinCode?.let { code ->
+            DeepLinks.consumeJoinCode()
+            navController.navigate(JoinGroupRoute(code))
+        }
+    }
+
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val selected = TopLevelDestination.entries.firstOrNull { top ->
@@ -64,6 +77,7 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
                 GroupsScreen(
                     onOpenGroup = { navController.navigate(GroupDetailRoute(it)) },
                     onCreateGroup = { navController.navigate(GroupEditorRoute()) },
+                    onJoinGroup = { navController.navigate(JoinGroupRoute()) },
                 )
             }
             composable<GroupEditorRoute> { entry ->
@@ -84,6 +98,15 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
                     onBack = navController::navigateUp,
                     onEdit = { navController.navigate(GroupEditorRoute(groupId)) },
                     onAddExpense = { navController.navigate(ExpenseEditorRoute(groupId)) },
+                )
+            }
+            composable<JoinGroupRoute> { entry ->
+                JoinGroupScreen(
+                    code = entry.toRoute<JoinGroupRoute>().code,
+                    onBack = navController::navigateUp,
+                    onOpenGroup = { id ->
+                        navController.navigate(GroupDetailRoute(id)) { popUpTo<JoinGroupRoute> { inclusive = true } }
+                    },
                 )
             }
             composable<ExpenseEditorRoute> {

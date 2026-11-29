@@ -56,6 +56,16 @@ object GroupMembersTable : Table("split_group_members") {
     override val primaryKey = PrimaryKey(id)
 }
 
+object GroupInvitesTable : Table("group_invites") {
+    val code = varchar("code", 16)
+    val groupId = uuid("group_id").references(GroupsTable.id)
+    val createdBy = uuid("created_by").references(UsersTable.id)
+    val createdAt = timestampWithTimeZone("created_at")
+    val expiresAt = timestampWithTimeZone("expires_at")
+    val revokedAt = timestampWithTimeZone("revoked_at").nullable()
+    override val primaryKey = PrimaryKey(code)
+}
+
 fun Instant.toDb(): OffsetDateTime = OffsetDateTime.ofInstant(toJavaInstant(), ZoneOffset.UTC)
 
 fun OffsetDateTime.fromDb(): Instant = toInstant().toKotlinInstant()

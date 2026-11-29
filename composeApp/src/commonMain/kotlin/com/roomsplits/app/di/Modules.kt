@@ -17,6 +17,7 @@ import com.roomsplits.app.ui.screens.auth.SignupViewModel
 import com.roomsplits.app.ui.screens.groups.GroupDetailViewModel
 import com.roomsplits.app.ui.screens.groups.GroupEditorViewModel
 import com.roomsplits.app.ui.screens.groups.GroupsViewModel
+import com.roomsplits.app.ui.screens.groups.JoinGroupViewModel
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
@@ -53,6 +54,7 @@ val viewModelModule = module {
     viewModelOf(::GroupsViewModel)
     viewModel { params -> GroupEditorViewModel(params.getOrNull(), get(), get()) }
     viewModel { params -> GroupDetailViewModel(params.get(), get(), get()) }
+    viewModel { params -> JoinGroupViewModel(params.getOrNull(), get()) }
     viewModelOf(::LoginViewModel)
     viewModelOf(::SignupViewModel)
 }
