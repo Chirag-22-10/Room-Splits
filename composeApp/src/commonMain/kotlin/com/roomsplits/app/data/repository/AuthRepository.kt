@@ -1,6 +1,7 @@
 package com.roomsplits.app.data.repository
 
-import com.roomsplits.app.data.auth.TokenStorage
+import com.roomsplits.app.data.auth.SessionListener
+import com.roomsplits.app.data.auth.SessionTokens
 import com.roomsplits.app.data.db.DatabaseProvider
 import com.roomsplits.app.data.db.clearAll
 import com.roomsplits.app.data.db.readMeta
@@ -31,9 +32,9 @@ sealed interface AuthState {
 
 class AuthRepository(
     private val api: AuthApi,
-    private val tokens: TokenStorage,
+    private val tokens: SessionTokens,
     private val database: DatabaseProvider,
-) {
+) : SessionListener {
     private val _state = MutableStateFlow<AuthState>(AuthState.Restoring)
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
@@ -41,7 +42,7 @@ class AuthRepository(
 
     /** Signs in from local storage only, so the app opens instantly and offline. */
     suspend fun restore() {
-        val user = if (tokens.read() != null) database.readMeta(CURRENT_USER, User.serializer()) else null
+        val user = if (tokens.current() != null) database.readMeta(CURRENT_USER, User.serializer()) else null
         _state.value = if (user != null) AuthState.SignedIn(user) else AuthState.SignedOut
     }
 
@@ -78,15 +79,13 @@ class AuthRepository(
 
     suspend fun logout() {
         // Best effort: the session ends locally even if the server can't be reached.
-        tokens.read()?.let { api.logout(RefreshRequest(it.refreshToken)) }
+        tokens.current()?.let { api.logout(RefreshRequest(it.refreshToken)) }
         endSession()
     }
 
-    /** Called when tokens are rotated in the background (see the HTTP auth plugin). */
-    suspend fun onSessionRefreshed(response: AuthResponse) {
-        tokens.write(response.tokens)
-        updateUser(response.user)
-    }
+    override suspend fun onSessionRefreshed(user: User) = updateUser(user)
+
+    override suspend fun onSessionExpired() = endSession()
 
     /** Drops every trace of the session, e.g. when the refresh token is rejected. */
     suspend fun endSession() {
@@ -101,7 +100,7 @@ class AuthRepository(
     }
 
     private suspend fun startSession(response: AuthResponse): User {
-        tokens.write(response.tokens)
+        tokens.set(response.tokens)
         database.writeMeta(CURRENT_USER, User.serializer(), response.user)
         _state.value = AuthState.SignedIn(response.user)
         return response.user

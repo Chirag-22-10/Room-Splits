@@ -1,8 +1,10 @@
 package com.roomsplits.app.di
 
+import com.roomsplits.app.data.auth.SessionTokens
 import com.roomsplits.app.data.db.DatabaseProvider
 import com.roomsplits.app.data.remote.AuthApi
 import com.roomsplits.app.data.remote.HealthApi
+import com.roomsplits.app.data.remote.SessionAuth
 import com.roomsplits.app.data.remote.createHttpClient
 import com.roomsplits.app.data.remote.platformHttpEngine
 import com.roomsplits.app.data.repository.AuthRepository
@@ -16,13 +18,21 @@ import org.koin.dsl.module
 expect val platformModule: Module
 
 val networkModule = module {
-    single { createHttpClient(platformHttpEngine(), get()) }
+    single {
+        val scope = this
+        createHttpClient(
+            engine = platformHttpEngine(),
+            config = get(),
+            session = SessionAuth(tokens = get(), listener = lazy { scope.get<AuthRepository>() }),
+        )
+    }
     singleOf(::HealthApi)
     singleOf(::AuthApi)
 }
 
 val dataModule = module {
     singleOf(::DatabaseProvider)
+    singleOf(::SessionTokens)
     singleOf(::AuthRepository)
 }
 

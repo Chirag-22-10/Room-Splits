@@ -1,6 +1,7 @@
 package com.roomsplits.app.data.repository
 
 import com.roomsplits.app.data.auth.InMemoryTokenStorage
+import com.roomsplits.app.data.auth.SessionTokens
 import com.roomsplits.app.data.db.DatabaseProvider
 import com.roomsplits.app.data.db.JvmSqlDriverFactory
 import com.roomsplits.app.data.remote.AppConfig
@@ -45,7 +46,7 @@ class AuthRepositoryTest {
             handler(request)
         }
         val http = createHttpClient(engine, AppConfig("https://api.test", debug = false))
-        return AuthRepository(AuthApi(http), storage, database)
+        return AuthRepository(AuthApi(http), SessionTokens(storage), database)
     }
 
     private fun <T> MockRequestHandleScope.json(

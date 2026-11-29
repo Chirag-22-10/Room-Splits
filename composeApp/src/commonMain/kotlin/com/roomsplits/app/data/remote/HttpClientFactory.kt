@@ -22,6 +22,7 @@ expect fun platformHttpEngine(): HttpClientEngine
 fun createHttpClient(
     engine: HttpClientEngine,
     config: AppConfig,
+    session: SessionAuth? = null,
     configure: HttpClientConfig<*>.() -> Unit = {},
 ): HttpClient = HttpClient(engine) {
     expectSuccess = false
@@ -42,4 +43,4 @@ fun createHttpClient(
         accept(ContentType.Application.Json)
     }
     configure()
-}
+}.also { client -> session?.let(client::installBearerAuth) }
