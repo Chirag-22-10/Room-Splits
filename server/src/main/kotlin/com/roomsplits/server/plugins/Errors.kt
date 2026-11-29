@@ -31,8 +31,7 @@ class ForbiddenException(message: String = "You don't have access to this.") :
 class ResourceNotFoundException(message: String = "We couldn't find that.") :
     ApiException(HttpStatusCode.NotFound, ApiErrorCode.NOT_FOUND, message)
 
-class ConflictException(message: String) :
-    ApiException(HttpStatusCode.Conflict, ApiErrorCode.CONFLICT, message)
+class ConflictException(message: String) : ApiException(HttpStatusCode.Conflict, ApiErrorCode.CONFLICT, message)
 
 fun Application.configureErrors() {
     install(StatusPages) {
@@ -53,6 +52,12 @@ fun Application.configureErrors() {
             call.respond(
                 HttpStatusCode.InternalServerError,
                 ApiErrorBody(ApiErrorCode.INTERNAL, "Something went wrong on our side. Please try again."),
+            )
+        }
+        status(HttpStatusCode.TooManyRequests) { call, status ->
+            call.respond(
+                status,
+                ApiErrorBody(ApiErrorCode.RATE_LIMITED, "Too many attempts. Wait a minute and try again."),
             )
         }
         status(HttpStatusCode.NotFound) { call, status ->

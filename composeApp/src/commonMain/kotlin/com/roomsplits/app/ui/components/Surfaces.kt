@@ -37,18 +37,20 @@ fun AppCard(
 ) {
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     if (onClick != null) {
-        Card(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.large, colors = colors, content = content)
+        Card(
+            onClick = onClick,
+            modifier = modifier,
+            shape = MaterialTheme.shapes.large,
+            colors = colors,
+            content = content,
+        )
     } else {
         Card(modifier = modifier, shape = MaterialTheme.shapes.large, colors = colors, content = content)
     }
 }
 
 @Composable
-fun SectionHeader(
-    title: String,
-    modifier: Modifier = Modifier,
-    action: (@Composable () -> Unit)? = null,
-) {
+fun SectionHeader(title: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     Row(
         modifier = modifier.fillMaxWidth().padding(vertical = MaterialTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -65,12 +67,7 @@ fun SectionHeader(
 
 /** Initials avatar whose colour is stable for a given name. */
 @Composable
-fun Avatar(
-    name: String,
-    modifier: Modifier = Modifier,
-    size: Dp = 40.dp,
-    background: Color? = null,
-) {
+fun Avatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp, background: Color? = null) {
     val palette = MaterialTheme.extendedColors.avatarPalette
     val color = background ?: remember(name, palette) { palette[avatarColorIndex(name, palette.size)] }
     Box(

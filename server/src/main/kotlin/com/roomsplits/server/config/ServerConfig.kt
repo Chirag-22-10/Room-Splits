@@ -1,12 +1,22 @@
 package com.roomsplits.server.config
 
 import com.roomsplits.shared.AppInfo
+import java.security.SecureRandom
+import java.util.Base64
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 
-data class DatabaseConfig(
-    val url: String,
-    val user: String,
-    val password: String,
-    val maxPoolSize: Int = 10,
+data class DatabaseConfig(val url: String, val user: String, val password: String, val maxPoolSize: Int = 10)
+
+data class JwtConfig(
+    val secret: String,
+    val issuer: String = "room-splits",
+    val audience: String = "room-splits-app",
+    val accessTokenTtl: Duration = 15.minutes,
+    val refreshTokenTtl: Duration = 60.days,
+    /** True when no JWT_SECRET was configured and a throwaway one was generated. */
+    val generated: Boolean = false,
 )
 
 data class ServerConfig(
@@ -14,6 +24,9 @@ data class ServerConfig(
     val database: DatabaseConfig,
     /** Hosts (with port) allowed to call the API from a browser, e.g. the Web dev server. */
     val corsHosts: List<String>,
+    val jwt: JwtConfig,
+    val authRequestsPerMinute: Int = 20,
+    val bcryptCost: Int = 12,
 ) {
     companion object {
         fun fromEnv(env: Map<String, String> = System.getenv()): ServerConfig = ServerConfig(
@@ -26,6 +39,14 @@ data class ServerConfig(
             ),
             corsHosts = (env["CORS_ALLOWED_HOSTS"] ?: "localhost:3000,127.0.0.1:3000")
                 .split(',').map(String::trim).filter(String::isNotEmpty),
+            jwt = env["JWT_SECRET"]?.let { secret ->
+                require(secret.length >= 32) { "JWT_SECRET must be at least 32 characters" }
+                JwtConfig(secret)
+            } ?: JwtConfig(secret = randomSecret(), generated = true),
+            authRequestsPerMinute = env["AUTH_REQUESTS_PER_MINUTE"]?.toInt() ?: 20,
         )
+
+        fun randomSecret(): String = ByteArray(48).also(SecureRandom()::nextBytes)
+            .let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
     }
 }

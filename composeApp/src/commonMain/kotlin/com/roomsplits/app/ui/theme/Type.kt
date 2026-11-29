@@ -29,16 +29,27 @@ internal val AppTypography = Typography(
 
 /** Tabular figures keep columns of amounts aligned. */
 @Immutable
-data class AmountTypography(
-    val large: TextStyle,
-    val medium: TextStyle,
-    val small: TextStyle,
-)
+data class AmountTypography(val large: TextStyle, val medium: TextStyle, val small: TextStyle)
 
 private const val TABULAR = "tnum"
 
 internal val AppAmountTypography = AmountTypography(
-    large = TextStyle(fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = TABULAR),
-    medium = TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR),
-    small = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = TABULAR),
+    large = TextStyle(
+        fontSize = 36.sp,
+        lineHeight = 44.sp,
+        fontWeight = FontWeight.Bold,
+        fontFeatureSettings = TABULAR,
+    ),
+    medium = TextStyle(
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = TABULAR,
+    ),
+    small = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium,
+        fontFeatureSettings = TABULAR,
+    ),
 )

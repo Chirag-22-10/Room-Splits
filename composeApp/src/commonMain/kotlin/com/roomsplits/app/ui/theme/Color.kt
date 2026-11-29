@@ -101,8 +101,14 @@ internal val LightExtendedColors = ExtendedColors(
     negativeContainer = Color(0xFFFFDBCF),
     onNegativeContainer = Color(0xFF380D00),
     avatarPalette = listOf(
-        Color(0xFF0B6E5F), Color(0xFF3B5BA9), Color(0xFF8E4585), Color(0xFFB4541A),
-        Color(0xFF2E7D32), Color(0xFF6A4FB3), Color(0xFFAD3A4F), Color(0xFF00798C),
+        Color(0xFF0B6E5F),
+        Color(0xFF3B5BA9),
+        Color(0xFF8E4585),
+        Color(0xFFB4541A),
+        Color(0xFF2E7D32),
+        Color(0xFF6A4FB3),
+        Color(0xFFAD3A4F),
+        Color(0xFF00798C),
     ),
 )
 
@@ -114,7 +120,13 @@ internal val DarkExtendedColors = ExtendedColors(
     negativeContainer = Color(0xFF7A2E00),
     onNegativeContainer = Color(0xFFFFDBCF),
     avatarPalette = listOf(
-        Color(0xFF4FB3A1), Color(0xFF7F9BE6), Color(0xFFD38BC8), Color(0xFFF0965A),
-        Color(0xFF7CC47F), Color(0xFFA990F0), Color(0xFFEB7F92), Color(0xFF4DC3D6),
+        Color(0xFF4FB3A1),
+        Color(0xFF7F9BE6),
+        Color(0xFFD38BC8),
+        Color(0xFFF0965A),
+        Color(0xFF7CC47F),
+        Color(0xFFA990F0),
+        Color(0xFFEB7F92),
+        Color(0xFF4DC3D6),
     ),
 )

@@ -10,8 +10,8 @@ import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import kotlinx.io.IOException
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlinx.serialization.Serializable
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,14 +28,21 @@ class ApiCallsTest {
 
     @Test
     fun successBodyIsDecoded() = runTest {
-        val result = apiCall { client(HttpStatusCode.OK, """{"message":"pong","extra":1}""").get("ping").toResult<Pong>() }
+        val result =
+            apiCall { client(HttpStatusCode.OK, """{"message":"pong","extra":1}""").get("ping").toResult<Pong>() }
         assertEquals(AppResult.Success(Pong("pong")), result)
     }
 
     @Test
     fun requestsUseTheConfiguredBaseUrl() = runTest {
         var seen = ""
-        val http = createHttpClient(MockEngine { request -> seen = request.url.toString(); respond("") }, config)
+        val http = createHttpClient(
+            MockEngine { request ->
+                seen = request.url.toString()
+                respond("")
+            },
+            config,
+        )
         apiCall { http.get("groups/1").toResult<Unit>() }
         assertEquals("https://api.test/groups/1", seen)
     }
@@ -58,7 +65,8 @@ class ApiCallsTest {
         suspend fun errorFor(status: HttpStatusCode) =
             (apiCall { client(status, "not json").get("x").toResult<Pong>() } as AppResult.Failure).error
 
-        assertEquals(AppError.Unauthorized, errorFor(HttpStatusCode.Unauthorized))
+        assertEquals(AppError.Unauthorized(), errorFor(HttpStatusCode.Unauthorized))
+        assertEquals(AppError.TooManyRequests(), errorFor(HttpStatusCode.TooManyRequests))
         assertEquals(AppError.NotFound(), errorFor(HttpStatusCode.NotFound))
         assertEquals(AppError.Server(), errorFor(HttpStatusCode.ServiceUnavailable))
     }
