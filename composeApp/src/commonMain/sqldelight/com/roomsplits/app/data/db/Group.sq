@@ -12,6 +12,9 @@ INSERT OR REPLACE INTO group_entity(id, updated_at, archived, json) VALUES (?, ?
 selectActive:
 SELECT json FROM group_entity WHERE archived = 0 ORDER BY updated_at DESC;
 
+selectAllIds:
+SELECT id FROM group_entity;
+
 selectById:
 SELECT json FROM group_entity WHERE id = ?;
 

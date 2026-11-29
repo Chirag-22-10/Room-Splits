@@ -16,6 +16,9 @@ import com.roomsplits.app.ui.screens.PlaceholderScreen
 import com.roomsplits.app.ui.screens.account.AccountScreen
 import com.roomsplits.app.ui.screens.auth.LoginScreen
 import com.roomsplits.app.ui.screens.auth.SignupScreen
+import com.roomsplits.app.ui.screens.groups.GroupDetailScreen
+import com.roomsplits.app.ui.screens.groups.GroupEditorScreen
+import com.roomsplits.app.ui.screens.groups.GroupsScreen
 
 /**
  * Signed-out and signed-in users get separate navigation hosts. When the session changes the whole
@@ -58,16 +61,33 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
     ) {
         NavHost(navController = navController, startDestination = GroupsRoute) {
             composable<GroupsRoute> {
-                PlaceholderScreen(
-                    title = "Groups",
-                    primaryAction = "Open sample group" to { navController.navigate(GroupDetailRoute("sample")) },
+                GroupsScreen(
+                    onOpenGroup = { navController.navigate(GroupDetailRoute(it)) },
+                    onCreateGroup = { navController.navigate(GroupEditorRoute()) },
+                )
+            }
+            composable<GroupEditorRoute> { entry ->
+                GroupEditorScreen(
+                    groupId = entry.toRoute<GroupEditorRoute>().groupId,
+                    onOpenGroup = { id ->
+                        navController.navigate(GroupDetailRoute(id)) { popUpTo<GroupEditorRoute> { inclusive = true } }
+                    },
+                    onDone = navController::navigateUp,
                 )
             }
             composable<ActivityRoute> { PlaceholderScreen(title = "Activity") }
             composable<AccountRoute> { AccountScreen() }
             composable<GroupDetailRoute> { entry ->
-                val route = entry.toRoute<GroupDetailRoute>()
-                PlaceholderScreen(title = "Group ${route.groupId}", onBack = navController::navigateUp)
+                val groupId = entry.toRoute<GroupDetailRoute>().groupId
+                GroupDetailScreen(
+                    groupId = groupId,
+                    onBack = navController::navigateUp,
+                    onEdit = { navController.navigate(GroupEditorRoute(groupId)) },
+                    onAddExpense = { navController.navigate(ExpenseEditorRoute(groupId)) },
+                )
+            }
+            composable<ExpenseEditorRoute> {
+                PlaceholderScreen(title = "Add expense", onBack = navController::navigateUp)
             }
         }
     }

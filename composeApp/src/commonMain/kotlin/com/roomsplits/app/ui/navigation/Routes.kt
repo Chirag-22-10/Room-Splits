@@ -21,7 +21,13 @@ import kotlin.reflect.KClass
 
 @Serializable data object AccountRoute
 
+/** Creates a group when [groupId] is null, otherwise edits it. */
+@Serializable data class GroupEditorRoute(val groupId: String? = null)
+
 @Serializable data class GroupDetailRoute(val groupId: String)
+
+/** Adds an expense to [groupId], or edits [expenseId] when set. */
+@Serializable data class ExpenseEditorRoute(val groupId: String, val expenseId: String? = null)
 
 enum class TopLevelDestination(
     val label: String,

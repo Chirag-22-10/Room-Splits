@@ -4,16 +4,22 @@ import com.roomsplits.app.AppViewModel
 import com.roomsplits.app.data.auth.SessionTokens
 import com.roomsplits.app.data.db.DatabaseProvider
 import com.roomsplits.app.data.remote.AuthApi
+import com.roomsplits.app.data.remote.GroupApi
 import com.roomsplits.app.data.remote.HealthApi
 import com.roomsplits.app.data.remote.SessionAuth
 import com.roomsplits.app.data.remote.createHttpClient
 import com.roomsplits.app.data.remote.platformHttpEngine
 import com.roomsplits.app.data.repository.AuthRepository
+import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.ui.screens.account.AccountViewModel
 import com.roomsplits.app.ui.screens.auth.LoginViewModel
 import com.roomsplits.app.ui.screens.auth.SignupViewModel
+import com.roomsplits.app.ui.screens.groups.GroupDetailViewModel
+import com.roomsplits.app.ui.screens.groups.GroupEditorViewModel
+import com.roomsplits.app.ui.screens.groups.GroupsViewModel
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.singleOf
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
@@ -31,17 +37,22 @@ val networkModule = module {
     }
     singleOf(::HealthApi)
     singleOf(::AuthApi)
+    singleOf(::GroupApi)
 }
 
 val dataModule = module {
     singleOf(::DatabaseProvider)
     singleOf(::SessionTokens)
     singleOf(::AuthRepository)
+    singleOf(::GroupRepository)
 }
 
 val viewModelModule = module {
     viewModelOf(::AppViewModel)
     viewModelOf(::AccountViewModel)
+    viewModelOf(::GroupsViewModel)
+    viewModel { params -> GroupEditorViewModel(params.getOrNull(), get(), get()) }
+    viewModel { params -> GroupDetailViewModel(params.get(), get(), get()) }
     viewModelOf(::LoginViewModel)
     viewModelOf(::SignupViewModel)
 }

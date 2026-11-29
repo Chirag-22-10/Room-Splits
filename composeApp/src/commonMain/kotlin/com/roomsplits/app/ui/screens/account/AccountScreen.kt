@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.AppTextField
 import com.roomsplits.app.ui.components.Avatar
+import com.roomsplits.app.ui.components.CurrencyPicker
 import com.roomsplits.app.ui.components.PrimaryButton
 import com.roomsplits.app.ui.components.SectionHeader
 import com.roomsplits.app.ui.components.TertiaryButton
@@ -107,8 +108,8 @@ fun AccountContent(
                 )
                 CurrencyPicker(
                     selected = state.currency,
-                    enabled = !state.saving,
                     onSelect = { onIntent(AccountIntent.CurrencyChanged(it)) },
+                    enabled = !state.saving,
                 )
                 Text(
                     "New groups start in this currency, and your totals are shown in it.",
@@ -157,39 +158,6 @@ private fun ProfileHeader(state: AccountState) {
                     user?.email.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CurrencyPicker(selected: String, enabled: Boolean, onSelect: (String) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    val current = Currencies.find(selected)
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { if (enabled) expanded = it }) {
-        OutlinedTextField(
-            value = current?.let { "${it.code} · ${it.name} (${it.symbol})" } ?: selected,
-            onValueChange = {},
-            readOnly = true,
-            enabled = enabled,
-            label = { Text("Default currency") },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            Currencies.all.forEach { currency ->
-                DropdownMenuItem(
-                    text = { Text("${currency.code} · ${currency.name}") },
-                    trailingIcon = { Text(currency.symbol, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    onClick = {
-                        onSelect(currency.code)
-                        expanded = false
-                    },
                 )
             }
         }
