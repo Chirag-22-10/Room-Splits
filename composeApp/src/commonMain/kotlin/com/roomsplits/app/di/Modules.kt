@@ -1,5 +1,6 @@
 package com.roomsplits.app.di
 
+import com.roomsplits.app.AppViewModel
 import com.roomsplits.app.data.auth.SessionTokens
 import com.roomsplits.app.data.db.DatabaseProvider
 import com.roomsplits.app.data.remote.AuthApi
@@ -39,6 +40,7 @@ val dataModule = module {
 }
 
 val viewModelModule = module {
+    viewModelOf(::AppViewModel)
     viewModelOf(::AccountViewModel)
     viewModelOf(::LoginViewModel)
     viewModelOf(::SignupViewModel)

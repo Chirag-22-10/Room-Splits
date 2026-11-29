@@ -11,13 +11,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
 
-@Serializable data object AuthGraph
-
 @Serializable data object LoginRoute
 
 @Serializable data object SignupRoute
-
-@Serializable data object MainGraph
 
 @Serializable data object GroupsRoute
 

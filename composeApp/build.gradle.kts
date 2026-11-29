@@ -81,6 +81,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)
             implementation(libs.compose.ui.test)
+            implementation(libs.kotlinx.coroutines.swing)
         }
         wasmJsMain.dependencies {
             implementation(libs.ktor.client.js)

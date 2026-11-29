@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -31,15 +32,16 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun LoginScreen(
-    onLoggedIn: () -> Unit,
     onCreateAccount: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LoginViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Navigation follows the session state (see AppNavHost); here we only tidy up the keyboard.
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
-            LoginEffect.LoggedIn -> onLoggedIn()
+            LoginEffect.LoggedIn -> keyboard?.hide()
         }
     }
     LoginContent(state, viewModel::onIntent, onCreateAccount, modifier)
