@@ -76,8 +76,8 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the full breakdown.
 | Android | `./gradlew :androidApp:installDebug` (or run `androidApp` from Android Studio) |
 | iOS | Open `iosApp/iosApp.xcodeproj` in Xcode, pick a simulator, press Run. For a device, set your Team under Signing & Capabilities. |
 | Web | `./gradlew :composeApp:wasmJsBrowserDevelopmentRun`, which opens the app in your browser |
-| Server | `./gradlew :server:run`, then open http://localhost:8080/health |
-| Tests | `./gradlew :shared:jvmTest :shared:wasmJsTest :server:test` |
+| Server | `docker compose up -d` (PostgreSQL), then `./gradlew :server:run` and open http://localhost:8080/health. Settings come from environment variables; see `.env.example`. |
+| Tests | `./gradlew :shared:jvmTest :composeApp:jvmTest :server:test` (JVM, fast); add `:shared:wasmJsTest :composeApp:wasmJsTest` for the browser runs |
 
 ### Modules
 
