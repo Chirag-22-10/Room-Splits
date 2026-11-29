@@ -4,11 +4,13 @@ import com.roomsplits.app.AppViewModel
 import com.roomsplits.app.data.auth.SessionTokens
 import com.roomsplits.app.data.db.DatabaseProvider
 import com.roomsplits.app.data.remote.AuthApi
+import com.roomsplits.app.data.remote.GroupApi
 import com.roomsplits.app.data.remote.HealthApi
 import com.roomsplits.app.data.remote.SessionAuth
 import com.roomsplits.app.data.remote.createHttpClient
 import com.roomsplits.app.data.remote.platformHttpEngine
 import com.roomsplits.app.data.repository.AuthRepository
+import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.ui.screens.account.AccountViewModel
 import com.roomsplits.app.ui.screens.auth.LoginViewModel
 import com.roomsplits.app.ui.screens.auth.SignupViewModel
@@ -31,12 +33,14 @@ val networkModule = module {
     }
     singleOf(::HealthApi)
     singleOf(::AuthApi)
+    singleOf(::GroupApi)
 }
 
 val dataModule = module {
     singleOf(::DatabaseProvider)
     singleOf(::SessionTokens)
     singleOf(::AuthRepository)
+    singleOf(::GroupRepository)
 }
 
 val viewModelModule = module {
