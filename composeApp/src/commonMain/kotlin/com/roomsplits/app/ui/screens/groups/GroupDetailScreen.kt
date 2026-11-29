@@ -14,18 +14,23 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GroupOff
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -42,8 +47,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
@@ -86,6 +93,7 @@ fun GroupDetailScreen(
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
             is GroupDetailEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
+            GroupDetailEffect.Closed -> onBack()
         }
     }
     GroupDetailContent(state, viewModel::onIntent, onBack, onEdit, onAddExpense, snackbarHostState, modifier)
@@ -117,6 +125,9 @@ fun GroupDetailContent(
                 actions = {
                     if (group != null) {
                         IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, contentDescription = "Edit group") }
+                        GroupMenu(isOwner = state.isOwner, onAction = {
+                            onIntent(GroupDetailIntent.AskGroupAction(it))
+                        })
                     }
                 },
             )
@@ -154,6 +165,36 @@ fun GroupDetailContent(
         }
     }
     state.addMember?.let { AddMemberDialog(it, onIntent) }
+    state.confirmGroupAction?.let { action ->
+        val name = group?.name.orEmpty()
+        AlertDialog(
+            onDismissRequest = { onIntent(GroupDetailIntent.DismissGroupAction) },
+            title = { Text(if (action == GroupAction.Leave) "Leave $name?" else "Delete $name?") },
+            text = {
+                Text(
+                    if (action == GroupAction.Leave) {
+                        "You'll stop seeing this group and its expenses. Someone can invite you back later."
+                    } else {
+                        "This removes the group and all its expenses for everyone. This can't be undone."
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { onIntent(GroupDetailIntent.ConfirmGroupAction) },
+                    enabled = !state.groupActionInProgress,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(if (action == GroupAction.Leave) "Leave" else "Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    onIntent(GroupDetailIntent.DismissGroupAction)
+                }, enabled = !state.groupActionInProgress) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
     state.invite?.let { dialog ->
         val share = rememberShareText()
         val scope = rememberCoroutineScope()
@@ -415,4 +456,34 @@ private fun InviteDialog(dialog: InviteDialog, groupName: String, onShare: (Stri
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Done") } },
     )
+}
+
+@Composable
+private fun GroupMenu(isOwner: Boolean, onAction: (GroupAction) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More options") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Leave group") },
+                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onAction(GroupAction.Leave)
+                },
+            )
+            if (isOwner) {
+                DropdownMenuItem(
+                    text = { Text("Delete group", color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                    },
+                    onClick = {
+                        open = false
+                        onAction(GroupAction.Delete)
+                    },
+                )
+            }
+        }
+    }
 }

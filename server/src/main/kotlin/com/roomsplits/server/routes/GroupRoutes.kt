@@ -40,6 +40,10 @@ fun Route.groupRoutes(groups: GroupService, invites: InviteService) {
                     groups.delete(call.userId(), call.pathId("groupId"))
                     call.respond(HttpStatusCode.NoContent)
                 }
+                post("/leave") {
+                    groups.leave(call.userId(), call.pathId("groupId"))
+                    call.respond(HttpStatusCode.NoContent)
+                }
                 post("/invites") {
                     call.respond(HttpStatusCode.Created, invites.createInvite(call.userId(), call.pathId("groupId")))
                 }

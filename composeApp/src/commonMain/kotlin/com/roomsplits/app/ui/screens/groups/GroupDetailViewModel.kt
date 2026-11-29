@@ -7,6 +7,7 @@ import com.roomsplits.app.ui.mvi.MviViewModel
 import com.roomsplits.shared.api.GroupInvite
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
+import com.roomsplits.shared.model.MemberRole
 import com.roomsplits.shared.result.AppError
 import com.roomsplits.shared.result.AppResult
 import kotlinx.coroutines.launch
@@ -30,7 +31,15 @@ data class GroupDetailState(
     val removing: Boolean = false,
     /** Non-null while the invite dialog is open. */
     val invite: InviteDialog? = null,
-)
+    /** Leave or delete, waiting for confirmation. */
+    val confirmGroupAction: GroupAction? = null,
+    val groupActionInProgress: Boolean = false,
+) {
+    val isOwner: Boolean get() = group?.members?.any { it.userId == currentUserId && it.role == MemberRole.OWNER } ==
+        true
+}
+
+enum class GroupAction { Leave, Delete }
 
 data class InviteDialog(val invite: GroupInvite? = null, val error: String? = null)
 
@@ -67,10 +76,19 @@ sealed interface GroupDetailIntent {
     data object OpenInvite : GroupDetailIntent
 
     data object DismissInvite : GroupDetailIntent
+
+    data class AskGroupAction(val action: GroupAction) : GroupDetailIntent
+
+    data object ConfirmGroupAction : GroupDetailIntent
+
+    data object DismissGroupAction : GroupDetailIntent
 }
 
 sealed interface GroupDetailEffect {
     data class ShowMessage(val message: String) : GroupDetailEffect
+
+    /** We left or deleted the group: close the screen. */
+    data object Closed : GroupDetailEffect
 }
 
 class GroupDetailViewModel(groupId: String, private val groups: GroupRepository, auth: AuthRepository) :
@@ -122,6 +140,30 @@ class GroupDetailViewModel(groupId: String, private val groups: GroupRepository,
         GroupDetailIntent.OpenInvite -> openInvite()
 
         GroupDetailIntent.DismissInvite -> setState { copy(invite = null) }
+
+        is GroupDetailIntent.AskGroupAction -> setState { copy(confirmGroupAction = intent.action) }
+
+        GroupDetailIntent.ConfirmGroupAction -> runGroupAction()
+
+        GroupDetailIntent.DismissGroupAction ->
+            setState { if (groupActionInProgress) this else copy(confirmGroupAction = null) }
+    }
+
+    private fun runGroupAction() {
+        val action = currentState.confirmGroupAction ?: return
+        if (currentState.groupActionInProgress) return
+        setState { copy(groupActionInProgress = true) }
+        viewModelScope.launch {
+            val result = when (action) {
+                GroupAction.Leave -> groups.leave(currentState.groupId)
+                GroupAction.Delete -> groups.delete(currentState.groupId)
+            }
+            setState { copy(groupActionInProgress = false, confirmGroupAction = null) }
+            when (result) {
+                is AppResult.Success -> sendEffect(GroupDetailEffect.Closed)
+                is AppResult.Failure -> sendEffect(GroupDetailEffect.ShowMessage(result.error.message))
+            }
+        }
     }
 
     private fun openInvite() {

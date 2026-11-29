@@ -96,6 +96,8 @@ class GroupRepository(private val api: GroupApi, private val database: DatabaseP
     suspend fun removeMember(groupId: String, memberId: String): AppResult<Group> =
         api.removeMember(groupId, memberId).onSuccess { database.get().save(it) }
 
+    suspend fun leave(groupId: String): AppResult<Unit> = api.leave(groupId).onSuccess { forget(groupId) }
+
     suspend fun createInvite(groupId: String): AppResult<GroupInvite> = api.createInvite(groupId)
 
     suspend fun previewInvite(code: String): AppResult<InvitePreview> = withCode(code) { api.previewInvite(it) }
