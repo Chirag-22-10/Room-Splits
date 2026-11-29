@@ -5,10 +5,12 @@ import com.roomsplits.server.auth.PasswordHasher
 import com.roomsplits.server.auth.TokenService
 import com.roomsplits.server.config.ServerConfig
 import com.roomsplits.server.db.AppDatabase
+import com.roomsplits.server.groups.GroupService
 import com.roomsplits.server.plugins.configureErrors
 import com.roomsplits.server.plugins.configureHttp
 import com.roomsplits.server.plugins.configureSecurity
 import com.roomsplits.server.routes.authRoutes
+import com.roomsplits.server.routes.groupRoutes
 import com.roomsplits.server.routes.healthRoutes
 import com.roomsplits.server.routes.meRoutes
 import com.roomsplits.server.users.UserRepository
@@ -41,6 +43,7 @@ fun Application.module(config: ServerConfig, clock: Clock = Clock.System) {
     val users = UserRepository(database, clock)
     val tokens = TokenService(database, config.jwt, clock)
     val auth = AuthService(users, tokens, PasswordHasher(config.bcryptCost))
+    val groups = GroupService(database, clock)
 
     configureHttp(config)
     configureErrors()
@@ -51,5 +54,6 @@ fun Application.module(config: ServerConfig, clock: Clock = Clock.System) {
         healthRoutes(database)
         authRoutes(auth)
         meRoutes(users)
+        groupRoutes(groups)
     }
 }
