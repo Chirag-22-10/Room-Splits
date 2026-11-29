@@ -1,14 +1,15 @@
 package com.roomsplits.app.ui.navigation
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.roomsplits.app.ui.screens.PlaceholderScreen
@@ -16,8 +17,32 @@ import com.roomsplits.app.ui.screens.account.AccountScreen
 import com.roomsplits.app.ui.screens.auth.LoginScreen
 import com.roomsplits.app.ui.screens.auth.SignupScreen
 
+/**
+ * Signed-out and signed-in users get separate navigation hosts. When the session changes the whole
+ * host is swapped, so no back stack (and no screen state) survives a login or logout.
+ */
 @Composable
-fun AppNavHost(navController: NavHostController = rememberNavController()) {
+fun AppNavHost(signedIn: Boolean, modifier: Modifier = Modifier) {
+    Crossfade(targetState = signedIn, label = "session", modifier = modifier) { isSignedIn ->
+        if (isSignedIn) MainNavHost() else AuthNavHost()
+    }
+}
+
+@Composable
+private fun AuthNavHost(navController: NavHostController = rememberNavController()) {
+    BindPlatformNavigation(navController)
+    NavHost(navController = navController, startDestination = LoginRoute) {
+        composable<LoginRoute> {
+            LoginScreen(onCreateAccount = { navController.navigate(SignupRoute) })
+        }
+        composable<SignupRoute> {
+            SignupScreen(onBackToLogin = navController::navigateUp)
+        }
+    }
+}
+
+@Composable
+private fun MainNavHost(navController: NavHostController = rememberNavController()) {
     BindPlatformNavigation(navController)
 
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -31,36 +56,18 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
         selected = selected,
         onSelect = navController::navigateToTopLevel,
     ) {
-        NavHost(navController = navController, startDestination = AuthGraph) {
-            navigation<AuthGraph>(startDestination = LoginRoute) {
-                composable<LoginRoute> {
-                    LoginScreen(
-                        onLoggedIn = navController::navigateToMain,
-                        onCreateAccount = { navController.navigate(SignupRoute) },
-                    )
-                }
-                composable<SignupRoute> {
-                    SignupScreen(
-                        onSignedUp = navController::navigateToMain,
-                        onBackToLogin = navController::navigateUp,
-                    )
-                }
+        NavHost(navController = navController, startDestination = GroupsRoute) {
+            composable<GroupsRoute> {
+                PlaceholderScreen(
+                    title = "Groups",
+                    primaryAction = "Open sample group" to { navController.navigate(GroupDetailRoute("sample")) },
+                )
             }
-            navigation<MainGraph>(startDestination = GroupsRoute) {
-                composable<GroupsRoute> {
-                    PlaceholderScreen(
-                        title = "Groups",
-                        primaryAction = "Open sample group" to { navController.navigate(GroupDetailRoute("sample")) },
-                    )
-                }
-                composable<ActivityRoute> { PlaceholderScreen(title = "Activity") }
-                composable<AccountRoute> {
-                    AccountScreen(onLogOut = navController::navigateToAuth)
-                }
-                composable<GroupDetailRoute> { entry ->
-                    val route = entry.toRoute<GroupDetailRoute>()
-                    PlaceholderScreen(title = "Group ${route.groupId}", onBack = navController::navigateUp)
-                }
+            composable<ActivityRoute> { PlaceholderScreen(title = "Activity") }
+            composable<AccountRoute> { AccountScreen() }
+            composable<GroupDetailRoute> { entry ->
+                val route = entry.toRoute<GroupDetailRoute>()
+                PlaceholderScreen(title = "Group ${route.groupId}", onBack = navController::navigateUp)
             }
         }
     }
@@ -71,19 +78,5 @@ fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
         popUpTo(GroupsRoute) { saveState = true }
         launchSingleTop = true
         restoreState = true
-    }
-}
-
-fun NavHostController.navigateToMain() {
-    navigate(MainGraph) {
-        popUpTo(AuthGraph) { inclusive = true }
-        launchSingleTop = true
-    }
-}
-
-fun NavHostController.navigateToAuth() {
-    navigate(AuthGraph) {
-        popUpTo(MainGraph) { inclusive = true }
-        launchSingleTop = true
     }
 }

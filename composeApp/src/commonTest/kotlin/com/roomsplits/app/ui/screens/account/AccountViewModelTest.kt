@@ -1,9 +1,14 @@
 package com.roomsplits.app.ui.screens.account
 
 import com.roomsplits.app.PlatformInfo
+import com.roomsplits.app.data.auth.InMemoryTokenStorage
+import com.roomsplits.app.data.auth.SessionTokens
+import com.roomsplits.app.data.db.DatabaseProvider
 import com.roomsplits.app.data.remote.AppConfig
+import com.roomsplits.app.data.remote.AuthApi
 import com.roomsplits.app.data.remote.HealthApi
 import com.roomsplits.app.data.remote.createHttpClient
+import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.shared.result.AppError
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -34,7 +39,12 @@ class AccountViewModelTest {
             if (serverUp) respond("OK", HttpStatusCode.OK) else throw IOException("down")
         }
         val http = createHttpClient(engine, AppConfig("https://api.test", debug = false))
-        return AccountViewModel(PlatformInfo("Test OS", "1.2.3"), HealthApi(http))
+        val auth = AuthRepository(
+            AuthApi(http),
+            SessionTokens(InMemoryTokenStorage()),
+            DatabaseProvider { error("not used by these tests") },
+        )
+        return AccountViewModel(PlatformInfo("Test OS", "1.2.3"), HealthApi(http), auth)
     }
 
     // The HTTP call completes on Ktor's own dispatcher, so wait for the result rather than assuming it.

@@ -1,7 +1,9 @@
 package com.roomsplits.app.ui.navigation
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,7 +46,8 @@ fun AdaptiveNavigationScaffold(
     BoxWithConstraints(modifier.fillMaxSize()) {
         if (maxWidth >= RailBreakpoint) {
             Row(Modifier.fillMaxSize()) {
-                if (showNavigation) {
+                // Always composed (just animated), so the content after it never changes slot.
+                AnimatedVisibility(showNavigation, enter = expandHorizontally(), exit = shrinkHorizontally()) {
                     NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                         TopLevelDestination.entries.forEach { destination ->
                             NavigationRailItem(
