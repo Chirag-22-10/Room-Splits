@@ -65,7 +65,8 @@ class ApiCallsTest {
         suspend fun errorFor(status: HttpStatusCode) =
             (apiCall { client(status, "not json").get("x").toResult<Pong>() } as AppResult.Failure).error
 
-        assertEquals(AppError.Unauthorized, errorFor(HttpStatusCode.Unauthorized))
+        assertEquals(AppError.Unauthorized(), errorFor(HttpStatusCode.Unauthorized))
+        assertEquals(AppError.TooManyRequests(), errorFor(HttpStatusCode.TooManyRequests))
         assertEquals(AppError.NotFound(), errorFor(HttpStatusCode.NotFound))
         assertEquals(AppError.Server(), errorFor(HttpStatusCode.ServiceUnavailable))
     }

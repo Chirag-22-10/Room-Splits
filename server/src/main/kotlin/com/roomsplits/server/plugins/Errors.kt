@@ -54,6 +54,12 @@ fun Application.configureErrors() {
                 ApiErrorBody(ApiErrorCode.INTERNAL, "Something went wrong on our side. Please try again."),
             )
         }
+        status(HttpStatusCode.TooManyRequests) { call, status ->
+            call.respond(
+                status,
+                ApiErrorBody(ApiErrorCode.RATE_LIMITED, "Too many attempts. Wait a minute and try again."),
+            )
+        }
         status(HttpStatusCode.NotFound) { call, status ->
             call.respond(status, ApiErrorBody(ApiErrorCode.NOT_FOUND, "There's nothing at this address."))
         }

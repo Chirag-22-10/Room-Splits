@@ -1,34 +1,55 @@
 package com.roomsplits.server
 
+import com.roomsplits.server.auth.AuthService
+import com.roomsplits.server.auth.PasswordHasher
+import com.roomsplits.server.auth.TokenService
 import com.roomsplits.server.config.ServerConfig
 import com.roomsplits.server.db.AppDatabase
 import com.roomsplits.server.plugins.configureErrors
 import com.roomsplits.server.plugins.configureHttp
+import com.roomsplits.server.plugins.configureSecurity
+import com.roomsplits.server.routes.authRoutes
 import com.roomsplits.server.routes.healthRoutes
+import com.roomsplits.server.routes.meRoutes
+import com.roomsplits.server.users.UserRepository
 import com.roomsplits.shared.AppInfo
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
+import io.ktor.server.application.log
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import java.util.TimeZone
+import kotlin.time.Clock
 
 fun main() {
+    TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
     val config = ServerConfig.fromEnv()
     embeddedServer(Netty, port = config.port, host = "0.0.0.0") { module(config) }
         .start(wait = true)
 }
 
-fun Application.module(config: ServerConfig) {
+fun Application.module(config: ServerConfig, clock: Clock = Clock.System) {
+    if (config.jwt.generated) {
+        log.warn("JWT_SECRET is not set: using a random secret, so sessions end when the server restarts.")
+    }
     val database = AppDatabase.connect(config.database)
     monitor.subscribe(ApplicationStopped) { database.close() }
 
+    val users = UserRepository(database, clock)
+    val tokens = TokenService(database, config.jwt, clock)
+    val auth = AuthService(users, tokens, PasswordHasher(config.bcryptCost))
+
     configureHttp(config)
     configureErrors()
+    configureSecurity(config, tokens)
 
     routing {
         get("/") { call.respondText("${AppInfo.NAME} API ${AppInfo.VERSION}") }
         healthRoutes(database)
+        authRoutes(auth)
+        meRoutes(users)
     }
 }
