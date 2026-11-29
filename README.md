@@ -74,7 +74,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the full breakdown.
 | Target | Command |
 |---|---|
 | Android | `./gradlew :androidApp:installDebug` (or run `androidApp` from Android Studio) |
-| iOS | Open `iosApp/iosApp.xcodeproj` in Xcode, pick a simulator, press Run. For a device, set your Team under Signing & Capabilities. |
+| iOS | Open `iosApp/iosApp.xcodeproj` in Xcode, pick a simulator, press Run. For a real iPhone, set your Team under Signing & Capabilities and set the `RS_API_BASE_URL` build setting to your Mac's address (e.g. `http://My-Mac.local:8080`), since `localhost` on a phone is the phone. |
 | Web | `./gradlew :composeApp:wasmJsBrowserDevelopmentRun`, which opens the app in your browser |
 | Server | `docker compose up -d` (PostgreSQL), then `./gradlew :server:run` and open http://localhost:8080/health. Settings come from environment variables; see `.env.example`. |
 | Tests | `./gradlew :shared:jvmTest :composeApp:jvmTest :server:test` (JVM, fast); add `:shared:wasmJsTest :composeApp:wasmJsTest` for the browser runs |
