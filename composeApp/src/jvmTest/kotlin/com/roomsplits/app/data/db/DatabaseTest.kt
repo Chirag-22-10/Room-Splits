@@ -30,9 +30,9 @@ class DatabaseTest {
     @Test
     fun upsertReplacesAndDeleteRemoves() = runTest {
         val db = database()
-        db.expenseQueries.upsert("e1", "g1", "2026-11-01", 1, "v1")
-        db.expenseQueries.upsert("e1", "g1", "2026-11-01", 2, "v2")
-        assertEquals("v2", db.expenseQueries.selectById("e1").awaitAsOneOrNull())
+        db.expenseQueries.upsert("e1", "g1", "2026-11-01", 1, "v1", 0)
+        db.expenseQueries.upsert("e1", "g1", "2026-11-01", 2, "v2", 1)
+        assertEquals("v2", db.expenseQueries.selectById("e1").awaitAsOneOrNull()?.json)
 
         db.expenseQueries.deleteByGroup("g1")
         assertNull(db.expenseQueries.selectById("e1").awaitAsOneOrNull())
