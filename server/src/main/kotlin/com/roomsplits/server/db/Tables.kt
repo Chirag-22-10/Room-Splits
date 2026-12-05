@@ -2,7 +2,9 @@ package com.roomsplits.server.db
 
 import com.roomsplits.shared.model.GroupType
 import com.roomsplits.shared.model.MemberRole
+import com.roomsplits.shared.split.SplitMode
 import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.javatime.date
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -64,6 +66,38 @@ object GroupInvitesTable : Table("group_invites") {
     val expiresAt = timestampWithTimeZone("expires_at")
     val revokedAt = timestampWithTimeZone("revoked_at").nullable()
     override val primaryKey = PrimaryKey(code)
+}
+
+object ExpensesTable : Table("expenses") {
+    val id = uuid("id")
+    val groupId = uuid("group_id").references(GroupsTable.id)
+    val description = varchar("description", 100)
+    val amount = long("amount")
+    val currency = char("currency", 3)
+    val spentOn = date("spent_on")
+    val splitMode = enumerationByName<SplitMode>("split_mode", 16)
+    val notes = varchar("notes", 500).nullable()
+    val createdBy = uuid("created_by").references(UsersTable.id)
+    val createdAt = timestampWithTimeZone("created_at")
+    val updatedAt = timestampWithTimeZone("updated_at")
+    val deletedAt = timestampWithTimeZone("deleted_at").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+object ExpensePayersTable : Table("expense_payers") {
+    val expenseId = uuid("expense_id").references(ExpensesTable.id)
+    val memberId = uuid("member_id").references(GroupMembersTable.id)
+    val amount = long("amount")
+    override val primaryKey = PrimaryKey(expenseId, memberId)
+}
+
+object ExpenseSplitsTable : Table("expense_splits") {
+    val expenseId = uuid("expense_id").references(ExpensesTable.id)
+    val memberId = uuid("member_id").references(GroupMembersTable.id)
+    val position = integer("position")
+    val value = long("split_value")
+    val amount = long("amount")
+    override val primaryKey = PrimaryKey(expenseId, memberId)
 }
 
 fun Instant.toDb(): OffsetDateTime = OffsetDateTime.ofInstant(toJavaInstant(), ZoneOffset.UTC)

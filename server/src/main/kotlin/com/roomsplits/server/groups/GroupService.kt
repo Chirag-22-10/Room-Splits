@@ -168,8 +168,8 @@ class GroupService(private val db: AppDatabase, private val clock: Clock) {
         touch(groupId)
     }
 
-    /** Non-members get 404, not 403, so group ids can't be probed. */
-    private fun JdbcTransaction.loadForMember(userId: Uuid, groupId: Uuid): Group {
+    /** Non-members get 404, not 403, so group ids can't be probed. Shared with services nested in groups. */
+    internal fun JdbcTransaction.loadForMember(userId: Uuid, groupId: Uuid): Group {
         val row = findGroupRow(groupId) ?: throw ResourceNotFoundException("We couldn't find that group.")
         val members = activeMembers(listOf(groupId)).map { it.second }
         if (members.none {
@@ -199,7 +199,7 @@ class GroupService(private val db: AppDatabase, private val clock: Clock) {
             )
         }
 
-    private fun touch(groupId: Uuid) {
+    internal fun touch(groupId: Uuid) {
         GroupsTable.update({ GroupsTable.id eq groupId }) { it[updatedAt] = clock.now().toDb() }
     }
 
