@@ -1,5 +1,6 @@
 package com.roomsplits.shared.api
 
+import com.roomsplits.shared.model.Expense
 import com.roomsplits.shared.model.Payment
 import com.roomsplits.shared.split.SplitInput
 import com.roomsplits.shared.split.SplitMode
@@ -22,4 +23,19 @@ data class ExpenseRequest(
     val payers: List<Payment>,
     val splits: List<SplitInput>,
     val notes: String? = null,
-)
+) {
+    companion object {
+        /** The request that would recreate [expense]: used to edit it or to resend it. */
+        fun from(expense: Expense) = ExpenseRequest(
+            id = expense.id,
+            description = expense.description,
+            amount = expense.amount,
+            currency = expense.currency,
+            date = expense.date,
+            splitMode = expense.splitMode,
+            payers = expense.payers,
+            splits = expense.splits.map { SplitInput(it.memberId, it.value) },
+            notes = expense.notes,
+        )
+    }
+}
