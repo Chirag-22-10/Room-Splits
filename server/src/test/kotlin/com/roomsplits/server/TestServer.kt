@@ -38,6 +38,7 @@ fun testConfig(authRequestsPerMinute: Int = 100) = ServerConfig(
     authRequestsPerMinute = authRequestsPerMinute,
     // Minimum bcrypt cost keeps tests fast; production uses 12.
     bcryptCost = 4,
+    receiptsDir = java.nio.file.Files.createTempDirectory("receipts").toString(),
 )
 
 fun serverTest(

@@ -214,6 +214,8 @@
 					"-framework",
 					ComposeApp,
 					"-lsqlite3",
+					"-framework",
+					PhotosUI,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.roomsplits.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -250,6 +252,8 @@
 					"-framework",
 					ComposeApp,
 					"-lsqlite3",
+					"-framework",
+					PhotosUI,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.roomsplits.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";

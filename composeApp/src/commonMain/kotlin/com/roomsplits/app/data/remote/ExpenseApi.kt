@@ -8,6 +8,12 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
+import io.ktor.client.request.put
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.readRawBytes
+import io.ktor.http.ContentType
+import io.ktor.http.content.ByteArrayContent
+import io.ktor.http.isSuccess
 
 class ExpenseApi(private val http: HttpClient) {
     suspend fun list(groupId: String): AppResult<List<Expense>> =
@@ -27,4 +33,25 @@ class ExpenseApi(private val http: HttpClient) {
 
     suspend fun restore(groupId: String, id: String): AppResult<Expense> =
         apiCall { http.post("groups/$groupId/expenses/$id/restore").toResult() }
+
+    suspend fun uploadReceipt(groupId: String, id: String, bytes: ByteArray, contentType: String): AppResult<Expense> =
+        apiCall {
+            http.put("groups/$groupId/expenses/$id/receipt") {
+                setBody(ByteArrayContent(bytes, ContentType.parse(contentType)))
+            }.toResult()
+        }
+
+    suspend fun receipt(groupId: String, id: String): AppResult<ByteArray> = apiCall {
+        val response = http.get("groups/$groupId/expenses/$id/receipt")
+        if (response.status.isSuccess()) {
+            AppResult.Success(
+                response.readRawBytes(),
+            )
+        } else {
+            AppResult.Failure(response.toAppError())
+        }
+    }
+
+    suspend fun removeReceipt(groupId: String, id: String): AppResult<Expense> =
+        apiCall { http.delete("groups/$groupId/expenses/$id/receipt").toResult() }
 }

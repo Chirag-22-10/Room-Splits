@@ -78,6 +78,8 @@ object ExpensesTable : Table("expenses") {
     val splitMode = enumerationByName<SplitMode>("split_mode", 16)
     val notes = varchar("notes", 500).nullable()
     val category = varchar("category", 24)
+    val receiptType = varchar("receipt_type", 16).nullable()
+    val receiptUploadedAt = timestampWithTimeZone("receipt_uploaded_at").nullable()
     val createdBy = uuid("created_by").references(UsersTable.id)
     val createdAt = timestampWithTimeZone("created_at")
     val updatedAt = timestampWithTimeZone("updated_at")

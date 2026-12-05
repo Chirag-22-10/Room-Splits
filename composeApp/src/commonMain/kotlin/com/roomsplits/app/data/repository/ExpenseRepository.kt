@@ -12,6 +12,8 @@ import com.roomsplits.shared.api.AppJson
 import com.roomsplits.shared.api.ExpenseRequest
 import com.roomsplits.shared.model.Expense
 import com.roomsplits.shared.model.ExpenseSplit
+import com.roomsplits.shared.model.ReceiptInfo
+import com.roomsplits.shared.model.Receipts
 import com.roomsplits.shared.result.AppError
 import com.roomsplits.shared.result.AppResult
 import com.roomsplits.shared.validation.ExpenseCheck
@@ -123,7 +125,15 @@ class ExpenseRepository(
             is ExpenseCheck.Invalid -> return invalid(check.fields)
             is ExpenseCheck.Valid -> check.splits
         }
-        val optimistic = edited.toExpense(expense.groupId, splits, expense.createdBy, expense.createdAt, clock.now())
+        val optimistic =
+            edited.toExpense(
+                expense.groupId,
+                splits,
+                expense.createdBy,
+                expense.createdAt,
+                clock.now(),
+                expense.receipt,
+            )
         return send(optimistic, previous = original) { upload(expense.groupId, edited) }
     }
 
@@ -164,6 +174,58 @@ class ExpenseRepository(
             }
         }
     }
+
+    /** Attaches a receipt photo. Needs the server: an expense still waiting to sync has to be sent first. */
+    suspend fun attachReceipt(local: LocalExpense, bytes: ByteArray): AppResult<LocalExpense> {
+        if (local.sync != SyncState.SYNCED) {
+            return AppResult.Failure(AppError.Conflict("Wait until this expense has synced, then add the receipt."))
+        }
+        val type = Receipts.detectType(bytes)
+            ?: return AppResult.Failure(AppError.Validation("Choose a JPEG, PNG or WebP photo.", emptyMap()))
+        if (bytes.size > Receipts.MAX_BYTES) {
+            return AppResult.Failure(AppError.Validation("That photo is over 5 MB. Try a smaller one.", emptyMap()))
+        }
+        val expense = local.expense
+        return when (val result = api.uploadReceipt(expense.groupId, expense.id, bytes, type)) {
+            is AppResult.Success -> {
+                receiptCache[cacheKey(result.value)] = bytes
+                database.get().write(result.value, SyncState.SYNCED)
+                AppResult.Success(LocalExpense(result.value, SyncState.SYNCED))
+            }
+
+            is AppResult.Failure -> result
+        }
+    }
+
+    suspend fun removeReceipt(local: LocalExpense): AppResult<LocalExpense> {
+        val expense = local.expense
+        return when (val result = api.removeReceipt(expense.groupId, expense.id)) {
+            is AppResult.Success -> {
+                database.get().write(result.value, SyncState.SYNCED)
+                AppResult.Success(LocalExpense(result.value, SyncState.SYNCED))
+            }
+
+            is AppResult.Failure -> result
+        }
+    }
+
+    /** The receipt image, from memory if it was loaded this session. */
+    suspend fun receiptImage(expense: Expense): AppResult<ByteArray> {
+        if (expense.receipt == null) return AppResult.Failure(AppError.NotFound("This expense has no receipt."))
+        val key = cacheKey(expense)
+        receiptCache[key]?.let { return AppResult.Success(it) }
+        return api.receipt(expense.groupId, expense.id).also { result ->
+            if (result is AppResult.Success) {
+                if (receiptCache.size >= RECEIPT_CACHE_SIZE) receiptCache.remove(receiptCache.keys.first())
+                receiptCache[key] = result.value
+            }
+        }
+    }
+
+    /** Recently viewed receipts, oldest first. Keyed by upload time so a replaced receipt is fetched again. */
+    private val receiptCache = linkedMapOf<String, ByteArray>()
+
+    private fun cacheKey(expense: Expense) = "${expense.id}@${expense.receipt?.uploadedAt}"
 
     /** Retries every change in [groupId] that hasn't reached the server. */
     suspend fun sendPending(groupId: String) {
@@ -243,6 +305,8 @@ class ExpenseRepository(
     )
 }
 
+private const val RECEIPT_CACHE_SIZE = 12
+
 private fun AppError.isPermanent() =
     this is AppError.Validation || this is AppError.NotFound || this is AppError.Forbidden || this is AppError.Conflict
 
@@ -252,6 +316,7 @@ private fun ExpenseRequest.toExpense(
     createdBy: String,
     createdAt: Instant,
     updatedAt: Instant,
+    receipt: ReceiptInfo? = null,
 ) = Expense(
     id = id,
     groupId = groupId,
@@ -264,6 +329,7 @@ private fun ExpenseRequest.toExpense(
     splits = splits,
     notes = notes?.trim()?.takeIf { it.isNotEmpty() },
     category = category,
+    receipt = receipt,
     createdBy = createdBy,
     createdAt = createdAt,
     updatedAt = updatedAt,

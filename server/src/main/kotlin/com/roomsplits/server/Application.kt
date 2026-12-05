@@ -6,6 +6,7 @@ import com.roomsplits.server.auth.TokenService
 import com.roomsplits.server.config.ServerConfig
 import com.roomsplits.server.db.AppDatabase
 import com.roomsplits.server.expenses.ExpenseService
+import com.roomsplits.server.expenses.ReceiptStore
 import com.roomsplits.server.groups.GroupService
 import com.roomsplits.server.groups.InviteService
 import com.roomsplits.server.plugins.configureErrors
@@ -26,6 +27,7 @@ import io.ktor.server.netty.Netty
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import java.nio.file.Path
 import java.util.TimeZone
 import kotlin.time.Clock
 
@@ -48,7 +50,7 @@ fun Application.module(config: ServerConfig, clock: Clock = Clock.System) {
     val auth = AuthService(users, tokens, PasswordHasher(config.bcryptCost))
     val groups = GroupService(database, clock)
     val invites = InviteService(database, groups, clock, config.appBaseUrl)
-    val expenses = ExpenseService(database, groups, clock)
+    val expenses = ExpenseService(database, groups, clock, ReceiptStore(Path.of(config.receiptsDir)))
 
     configureHttp(config)
     configureErrors()

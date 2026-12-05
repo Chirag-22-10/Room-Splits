@@ -33,6 +33,7 @@ data class Expense(
     val splits: List<ExpenseSplit>,
     val notes: String? = null,
     val category: ExpenseCategory = ExpenseCategory.GENERAL,
+    val receipt: ReceiptInfo? = null,
     /** User id of whoever added it. */
     val createdBy: String,
     val createdAt: Instant,

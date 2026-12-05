@@ -16,6 +16,8 @@ import com.roomsplits.shared.model.ExpenseCategory
 import com.roomsplits.shared.model.ExpenseSplit
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Payment
+import com.roomsplits.shared.model.ReceiptInfo
+import com.roomsplits.shared.model.Receipts
 import com.roomsplits.shared.validation.ExpenseCheck
 import com.roomsplits.shared.validation.ExpenseValidation
 import kotlinx.datetime.toJavaLocalDate
@@ -40,7 +42,12 @@ import kotlin.uuid.Uuid
  * Expenses inside a group. Any active member can add, edit or delete them; everyone else gets 404.
  * Amounts per member are always computed here with the shared split engine, never trusted from clients.
  */
-class ExpenseService(private val db: AppDatabase, private val groups: GroupService, private val clock: Clock) {
+class ExpenseService(
+    private val db: AppDatabase,
+    private val groups: GroupService,
+    private val clock: Clock,
+    private val receipts: ReceiptStore,
+) {
     suspend fun list(userId: Uuid, groupId: Uuid): List<Expense> = db.query {
         requireGroup(userId, groupId)
         val rows = ExpensesTable.selectAll()
@@ -129,6 +136,56 @@ class ExpenseService(private val db: AppDatabase, private val groups: GroupServi
         get(expenseId)
     }
 
+    /** Attaches or replaces the receipt photo. Only JPEG, PNG and WebP images under the size limit are kept. */
+    suspend fun attachReceipt(userId: Uuid, groupId: Uuid, expenseId: Uuid, bytes: ByteArray): Expense {
+        if (bytes.size > Receipts.MAX_BYTES) {
+            throw ValidationException("Receipts must be under 5 MB.", mapOf("receipt" to "Too large"))
+        }
+        val type = Receipts.detectType(bytes)
+            ?: throw ValidationException(
+                "That file isn't a JPEG, PNG or WebP image.",
+                mapOf("receipt" to "Not an image"),
+            )
+        db.query {
+            requireGroup(userId, groupId)
+            findRow(groupId, expenseId)
+        }
+        receipts.write(expenseId, bytes)
+        return db.query {
+            ExpensesTable.update({ ExpensesTable.id eq expenseId }) {
+                it[receiptType] = type
+                it[receiptUploadedAt] = clock.now().toDb()
+                it[updatedAt] = clock.now().toDb()
+            }
+            get(expenseId)
+        }
+    }
+
+    /** The receipt image and its content type. */
+    suspend fun receipt(userId: Uuid, groupId: Uuid, expenseId: Uuid): Pair<ByteArray, String> {
+        val type = db.query {
+            requireGroup(userId, groupId)
+            findRow(groupId, expenseId)[ExpensesTable.receiptType]
+        } ?: throw ResourceNotFoundException("This expense has no receipt.")
+        val bytes = receipts.read(expenseId) ?: throw ResourceNotFoundException("This expense has no receipt.")
+        return bytes to type
+    }
+
+    suspend fun removeReceipt(userId: Uuid, groupId: Uuid, expenseId: Uuid): Expense {
+        val expense = db.query {
+            requireGroup(userId, groupId)
+            findRow(groupId, expenseId)
+            ExpensesTable.update({ ExpensesTable.id eq expenseId }) {
+                it[receiptType] = null
+                it[receiptUploadedAt] = null
+                it[updatedAt] = clock.now().toDb()
+            }
+            get(expenseId)
+        }
+        receipts.delete(expenseId)
+        return expense
+    }
+
     private fun JdbcTransaction.requireGroup(userId: Uuid, groupId: Uuid): Group =
         with(groups) { loadForMember(userId, groupId) }
 
@@ -203,6 +260,9 @@ class ExpenseService(private val db: AppDatabase, private val groups: GroupServi
                 splits = splits[id].orEmpty(),
                 notes = row[ExpensesTable.notes],
                 category = ExpenseCategory.fromName(row[ExpensesTable.category]),
+                receipt = row[ExpensesTable.receiptType]?.let { type ->
+                    row[ExpensesTable.receiptUploadedAt]?.let { ReceiptInfo(type, it.fromDb()) }
+                },
                 createdBy = row[ExpensesTable.createdBy].toString(),
                 createdAt = row[ExpensesTable.createdAt].fromDb(),
                 updatedAt = row[ExpensesTable.updatedAt].fromDb(),

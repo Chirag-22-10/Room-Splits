@@ -4,6 +4,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import com.roomsplits.app.data.auth.InMemoryTokenStorage
 import com.roomsplits.app.data.auth.SessionTokens
@@ -31,9 +32,12 @@ import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.GroupType
 import com.roomsplits.shared.model.Member
 import com.roomsplits.shared.model.Payment
+import com.roomsplits.shared.model.ReceiptInfo
 import com.roomsplits.shared.model.User
+import com.roomsplits.shared.result.AppResult
 import com.roomsplits.shared.split.SplitInput
 import com.roomsplits.shared.split.SplitMode
+import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
@@ -84,10 +88,22 @@ class ExpenseDetailTest {
         notes = "December", createdBy = "u2", createdAt = now, updatedAt = now,
     )
     private val calls = mutableListOf<String>()
+
+    /** A real 1x1 PNG, so the thumbnail can actually be decoded and drawn. */
+    private val png = java.util.Base64.getDecoder().decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    )
+    private var uploaded: ByteArray? = null
     private var patched: ExpenseRequest? = null
     private var deleted = false
 
-    private class Fixture(val groups: GroupRepository, val expenses: ExpenseRepository, val auth: AuthRepository)
+    private class Fixture(
+        val groups: GroupRepository,
+        val expenses: ExpenseRepository,
+        val auth: AuthRepository,
+        val http: HttpClient,
+        val db: DatabaseProvider,
+    )
 
     private suspend fun fixture(): Fixture {
         val engine = MockEngine { request ->
@@ -97,6 +113,16 @@ class ExpenseDetailTest {
             fun reply(expense: Expense) =
                 respond(AppJson.encodeToString(Expense.serializer(), expense), HttpStatusCode.OK, json)
             when {
+                path.endsWith("/receipt") && request.method == HttpMethod.Put -> {
+                    uploaded = (request.body as io.ktor.http.content.ByteArrayContent).bytes()
+                    reply(rent.copy(receipt = ReceiptInfo("image/png", Instant.fromEpochSeconds(5))))
+                }
+
+                path.endsWith("/receipt") && request.method == HttpMethod.Get ->
+                    respond(png, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
+
+                path.endsWith("/receipt") && request.method == HttpMethod.Delete -> reply(rent)
+
                 request.method == HttpMethod.Delete -> {
                     deleted = true
                     respond("", HttpStatusCode.NoContent)
@@ -136,7 +162,7 @@ class ExpenseDetailTest {
         val auth = AuthRepository(AuthApi(http), tokens, db)
         auth.updateUser(User("u1", "Asha", "asha@example.com", "INR", now))
         auth.restore()
-        return Fixture(groups, expenses, auth)
+        return Fixture(groups, expenses, auth, http, db)
     }
 
     @Test
@@ -186,6 +212,60 @@ class ExpenseDetailTest {
         val f = fixture()
         val vm = ExpenseDetailViewModel("g1", "missing", f.groups, f.expenses, f.auth)
         assertEquals(ExpenseDetailEffect.Gone, vm.effects.first())
+    }
+
+    @Test
+    fun attachingAReceiptUploadsAndShowsIt() = runTest {
+        val f = fixture()
+        val vm = ExpenseDetailViewModel("g1", "e1", f.groups, f.expenses, f.auth)
+        vm.state.first { it.expense != null }
+        vm.onIntent(ExpenseDetailIntent.AttachReceipt(null)) // picker cancelled: nothing happens
+        assertTrue(calls.isEmpty())
+
+        vm.onIntent(ExpenseDetailIntent.AttachReceipt(png))
+        val state = vm.state.first { it.receiptBytes != null }
+        assertTrue(png.contentEquals(uploaded))
+        assertTrue(png.contentEquals(state.receiptBytes))
+        assertEquals("image/png", f.expenses.get("e1")?.expense?.receipt?.contentType)
+        assertEquals(listOf("PUT /groups/g1/expenses/e1/receipt"), calls, "Shown from memory, not downloaded again")
+
+        vm.onIntent(ExpenseDetailIntent.RemoveReceipt)
+        vm.state.first { it.expense?.expense?.receipt == null && it.receiptBytes == null }
+        assertEquals("DELETE /groups/g1/expenses/e1/receipt", calls.last())
+    }
+
+    @Test
+    fun otherDevicesDownloadTheReceipt() = runTest {
+        val f = fixture()
+        // Another device attached a receipt; this one only knows from the expense list.
+        f.expenses.attachReceipt(f.expenses.get("e1")!!, png)
+        val fresh = ExpenseRepository(ExpenseApi(f.http), f.db)
+        val vm = ExpenseDetailViewModel("g1", "e1", f.groups, fresh, f.auth)
+        assertTrue(png.contentEquals(vm.state.first { it.receiptBytes != null }.receiptBytes))
+    }
+
+    @Test
+    fun receiptsNeedASyncedExpenseAndARealImage() = runTest {
+        val f = fixture()
+        val local = f.expenses.get("e1")!!
+        val pending = f.expenses.attachReceipt(local.copy(sync = SyncState.LOCAL_ONLY), png)
+        assertEquals(
+            "Wait until this expense has synced, then add the receipt.",
+            (pending as AppResult.Failure).error.message,
+        )
+        val notImage = f.expenses.attachReceipt(local, "hello".encodeToByteArray())
+        assertEquals("Choose a JPEG, PNG or WebP photo.", (notImage as AppResult.Failure).error.message)
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun receiptThumbnailOpensFullScreen() = runComposeUiTest {
+        val withReceipt = rent.copy(receipt = ReceiptInfo("image/png", now))
+        val state = ExpenseDetailState(LocalExpense(withReceipt, SyncState.SYNCED), group, "u1", receiptBytes = png)
+        setContent { RoomSplitsTheme { ExpenseDetailContent(state, {}, {}, {}, SnackbarHostState()) } }
+        onNodeWithContentDescription("Receipt photo. Opens full screen.").performClick()
+        onNodeWithContentDescription("Receipt photo").assertExists()
+        onNodeWithText("Replace").assertExists()
     }
 
     @Test
