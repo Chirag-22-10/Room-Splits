@@ -161,7 +161,9 @@ fun GroupDetailContent(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text(group?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Text(group?.titleFor(state.currentUserId).orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
@@ -366,7 +368,7 @@ private fun GroupBody(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState()),
             ) {
-                GroupHeader(group, Modifier.padding(horizontal = MaterialTheme.spacing.screen))
+                GroupHeader(group, state.currentUserId, Modifier.padding(horizontal = MaterialTheme.spacing.screen))
                 PrimaryTabRow(
                     selectedTabIndex = state.tab.ordinal,
                     modifier = Modifier.padding(top = MaterialTheme.spacing.md),
@@ -411,7 +413,12 @@ private fun GroupBody(
                             Modifier.padding(bottom = 72.dp),
                         )
 
-                        GroupTab.Members -> MemberList(group.members, state.currentUserId, onIntent)
+                        GroupTab.Members -> MemberList(
+                            group.members,
+                            state.currentUserId,
+                            onIntent,
+                            canAddPeople = !group.isDirect,
+                        )
                     }
                 }
             }
@@ -420,7 +427,7 @@ private fun GroupBody(
 }
 
 @Composable
-private fun GroupHeader(group: Group, modifier: Modifier = Modifier) {
+private fun GroupHeader(group: Group, currentUserId: String?, modifier: Modifier = Modifier) {
     AppCard(modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -429,7 +436,7 @@ private fun GroupHeader(group: Group, modifier: Modifier = Modifier) {
         ) {
             GroupTile(group.type, size = 56.dp)
             Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xxs)) {
-                Text(group.name, style = MaterialTheme.typography.titleLarge)
+                Text(group.titleFor(currentUserId), style = MaterialTheme.typography.titleLarge)
                 Text(
                     "${group.type.label} · ${group.members.size} ${if (group.members.size == 1) "person" else "people"} · ${group.currency}",
                     style = MaterialTheme.typography.bodyMedium,
@@ -441,15 +448,23 @@ private fun GroupHeader(group: Group, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MemberList(members: List<Member>, currentUserId: String?, onIntent: (GroupDetailIntent) -> Unit) {
+private fun MemberList(
+    members: List<Member>,
+    currentUserId: String?,
+    onIntent: (GroupDetailIntent) -> Unit,
+    canAddPeople: Boolean = true,
+) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-            SecondaryButton(
-                text = "Add people",
-                onClick = { onIntent(GroupDetailIntent.OpenAddMember) },
-                leadingIcon = Icons.Outlined.PersonAdd,
-                modifier = Modifier.weight(1f),
-            )
+            // A 1:1 group is always just the two of you; the invite link still brings in a friend without an account.
+            if (canAddPeople) {
+                SecondaryButton(
+                    text = "Add people",
+                    onClick = { onIntent(GroupDetailIntent.OpenAddMember) },
+                    leadingIcon = Icons.Outlined.PersonAdd,
+                    modifier = Modifier.weight(1f),
+                )
+            }
             SecondaryButton(
                 text = "Invite link",
                 onClick = { onIntent(GroupDetailIntent.OpenInvite) },

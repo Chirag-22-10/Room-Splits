@@ -17,14 +17,18 @@ import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.SettlementRepository
+import com.roomsplits.app.domain.GetFriends
 import com.roomsplits.app.domain.GetGroupBalances
 import com.roomsplits.app.domain.GetOverallBalances
+import com.roomsplits.app.domain.RefreshEverything
 import com.roomsplits.app.ui.screens.account.AccountViewModel
 import com.roomsplits.app.ui.screens.activity.ActivityViewModel
 import com.roomsplits.app.ui.screens.auth.LoginViewModel
 import com.roomsplits.app.ui.screens.auth.SignupViewModel
 import com.roomsplits.app.ui.screens.expenses.ExpenseDetailViewModel
 import com.roomsplits.app.ui.screens.expenses.ExpenseEditorViewModel
+import com.roomsplits.app.ui.screens.friends.FriendDetailViewModel
+import com.roomsplits.app.ui.screens.friends.FriendsViewModel
 import com.roomsplits.app.ui.screens.groups.GroupDetailViewModel
 import com.roomsplits.app.ui.screens.groups.GroupEditorViewModel
 import com.roomsplits.app.ui.screens.groups.GroupsViewModel
@@ -66,6 +70,8 @@ val dataModule = module {
     singleOf(::ActivityRepository)
     singleOf(::GetGroupBalances)
     singleOf(::GetOverallBalances)
+    singleOf(::GetFriends)
+    singleOf(::RefreshEverything)
 }
 
 val viewModelModule = module {
@@ -73,6 +79,8 @@ val viewModelModule = module {
     viewModelOf(::AccountViewModel)
     viewModelOf(::GroupsViewModel)
     viewModelOf(::ActivityViewModel)
+    viewModelOf(::FriendsViewModel)
+    viewModel { params -> FriendDetailViewModel(params.get(), get(), get(), get()) }
     viewModel { params -> GroupEditorViewModel(params.getOrNull(), get(), get()) }
     viewModel { params -> GroupDetailViewModel(params.get(), get(), get(), get(), get(), get()) }
     // Positional: both parameters are Strings, so lookup by type would mix them up.

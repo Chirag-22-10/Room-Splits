@@ -93,6 +93,15 @@ class GroupRepository(private val api: GroupApi, private val database: DatabaseP
         return api.addMember(groupId, request).onSuccess { database.get().save(it) }
     }
 
+    /** The 1:1 group with a friend, created the first time. */
+    suspend fun addFriend(name: String?, email: String?): AppResult<Group> {
+        val request =
+            AddMemberRequest(name?.trim()?.takeIf { it.isNotEmpty() }, email?.trim()?.takeIf { it.isNotEmpty() })
+        val errors = GroupValidation.addMemberErrors(request)
+        if (errors.isNotEmpty()) return invalid(errors)
+        return api.addFriend(request).onSuccess { database.get().save(it) }
+    }
+
     suspend fun removeMember(groupId: String, memberId: String): AppResult<Group> =
         api.removeMember(groupId, memberId).onSuccess { database.get().save(it) }
 

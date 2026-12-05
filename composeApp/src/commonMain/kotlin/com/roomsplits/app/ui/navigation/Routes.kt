@@ -3,9 +3,11 @@ package com.roomsplits.app.ui.navigation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.serialization.Serializable
@@ -16,6 +18,11 @@ import kotlin.reflect.KClass
 @Serializable data object SignupRoute
 
 @Serializable data object GroupsRoute
+
+@Serializable data object FriendsRoute
+
+/** [key] is the friend's user id, or "member:<id>" for someone without an account. */
+@Serializable data class FriendDetailRoute(val key: String)
 
 @Serializable data object ActivityRoute
 
@@ -52,6 +59,7 @@ enum class TopLevelDestination(
     val selectedIcon: ImageVector,
 ) {
     Groups("Groups", GroupsRoute, GroupsRoute::class, Icons.Outlined.Groups, Icons.Filled.Groups),
+    Friends("Friends", FriendsRoute, FriendsRoute::class, Icons.Outlined.Person, Icons.Filled.Person),
     Activity("Activity", ActivityRoute, ActivityRoute::class, Icons.Outlined.Timeline, Icons.Filled.Timeline),
     Account("Account", AccountRoute, AccountRoute::class, Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle),
 }

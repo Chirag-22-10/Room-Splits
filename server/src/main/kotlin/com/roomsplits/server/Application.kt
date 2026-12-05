@@ -8,6 +8,7 @@ import com.roomsplits.server.config.ServerConfig
 import com.roomsplits.server.db.AppDatabase
 import com.roomsplits.server.expenses.ExpenseService
 import com.roomsplits.server.expenses.ReceiptStore
+import com.roomsplits.server.groups.FriendService
 import com.roomsplits.server.groups.GroupService
 import com.roomsplits.server.groups.InviteService
 import com.roomsplits.server.plugins.configureErrors
@@ -66,7 +67,7 @@ fun Application.module(config: ServerConfig, clock: Clock = Clock.System) {
         healthRoutes(database)
         authRoutes(auth)
         meRoutes(users)
-        groupRoutes(groups, invites)
+        groupRoutes(groups, invites, FriendService(database, groups, clock))
         expenseRoutes(expenses)
         settlementRoutes(settlements)
         activityRoutes(ActivityService(database))

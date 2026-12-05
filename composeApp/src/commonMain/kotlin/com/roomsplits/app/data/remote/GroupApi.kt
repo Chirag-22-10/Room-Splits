@@ -38,6 +38,9 @@ class GroupApi(private val http: HttpClient) {
 
     suspend fun acceptInvite(code: String): AppResult<Group> = apiCall { http.post("invites/$code/accept").toResult() }
 
+    suspend fun addFriend(request: AddMemberRequest): AppResult<Group> =
+        apiCall { http.post("friends") { jsonBody(request) }.toResult() }
+
     suspend fun removeMember(groupId: String, memberId: String): AppResult<Group> =
         apiCall { http.delete("groups/$groupId/members/$memberId").toResult() }
 }

@@ -1,5 +1,6 @@
 package com.roomsplits.server.routes
 
+import com.roomsplits.server.groups.FriendService
 import com.roomsplits.server.groups.GroupService
 import com.roomsplits.server.groups.InviteService
 import com.roomsplits.server.plugins.AUTH_JWT
@@ -21,7 +22,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import kotlin.uuid.Uuid
 
-fun Route.groupRoutes(groups: GroupService, invites: InviteService) {
+fun Route.groupRoutes(groups: GroupService, invites: InviteService, friends: FriendService) {
     authenticate(AUTH_JWT) {
         route("/groups") {
             get { call.respond(groups.list(call.userId())) }
@@ -63,6 +64,9 @@ fun Route.groupRoutes(groups: GroupService, invites: InviteService) {
                     }
                 }
             }
+        }
+        post("/friends") {
+            call.respond(HttpStatusCode.Created, friends.addFriend(call.userId(), call.receive<AddMemberRequest>()))
         }
         route("/invites/{code}") {
             get { call.respond(invites.preview(call.userId(), call.parameters["code"].orEmpty())) }

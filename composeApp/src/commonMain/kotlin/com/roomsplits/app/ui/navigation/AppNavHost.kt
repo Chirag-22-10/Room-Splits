@@ -21,6 +21,8 @@ import com.roomsplits.app.ui.screens.auth.LoginScreen
 import com.roomsplits.app.ui.screens.auth.SignupScreen
 import com.roomsplits.app.ui.screens.expenses.ExpenseDetailScreen
 import com.roomsplits.app.ui.screens.expenses.ExpenseEditorScreen
+import com.roomsplits.app.ui.screens.friends.FriendDetailScreen
+import com.roomsplits.app.ui.screens.friends.FriendsScreen
 import com.roomsplits.app.ui.screens.groups.GroupDetailScreen
 import com.roomsplits.app.ui.screens.groups.GroupEditorScreen
 import com.roomsplits.app.ui.screens.groups.GroupsScreen
@@ -93,6 +95,20 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
                         navController.navigate(GroupDetailRoute(id)) { popUpTo<GroupEditorRoute> { inclusive = true } }
                     },
                     onDone = navController::navigateUp,
+                )
+            }
+            composable<FriendsRoute> {
+                FriendsScreen(onOpenFriend = { navController.navigate(FriendDetailRoute(it)) })
+            }
+            composable<FriendDetailRoute> { entry ->
+                FriendDetailScreen(
+                    friendKey = entry.toRoute<FriendDetailRoute>().key,
+                    onBack = navController::navigateUp,
+                    onOpenGroup = { navController.navigate(GroupDetailRoute(it)) },
+                    onAddExpense = { navController.navigate(ExpenseEditorRoute(it)) },
+                    onSettle = { groupId, debt ->
+                        navController.navigate(SettleUpRoute(groupId, debt.from, debt.to, debt.amount, debt.currency))
+                    },
                 )
             }
             composable<ActivityRoute> {

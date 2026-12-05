@@ -138,6 +138,9 @@ class GroupService(private val db: AppDatabase, private val clock: Clock) {
         val email = request.email?.takeIf { it.isNotBlank() }?.let(AuthValidation::normalizeEmail)
         return db.query {
             val group = loadForMember(userId, groupId)
+            if (group.isDirect) {
+                throw ConflictException("This is just the two of you. Create a group to split with more people.")
+            }
             if (group.members.size >= GroupValidation.MEMBERS_MAX) {
                 throw ConflictException("A group can have at most ${GroupValidation.MEMBERS_MAX} members.")
             }

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Flight
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,6 +36,7 @@ val GroupType.icon: ImageVector
         GroupType.TRIP -> Icons.Outlined.Flight
         GroupType.COUPLE -> Icons.Outlined.Favorite
         GroupType.OTHER -> Icons.Outlined.Groups
+        GroupType.DIRECT -> Icons.Outlined.Person
     }
 
 /** Rounded tile with the group type's icon, tinted per type so groups are easy to tell apart. */
@@ -46,6 +48,7 @@ fun GroupTile(type: GroupType, modifier: Modifier = Modifier, size: Dp = 48.dp) 
         GroupType.TRIP -> colors.tertiaryContainer to colors.onTertiaryContainer
         GroupType.COUPLE -> colors.errorContainer to colors.onErrorContainer
         GroupType.OTHER -> colors.secondaryContainer to colors.onSecondaryContainer
+        GroupType.DIRECT -> colors.surfaceContainerHighest to colors.onSurfaceVariant
     }
     Box(
         contentAlignment = Alignment.Center,

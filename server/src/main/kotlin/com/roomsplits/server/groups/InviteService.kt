@@ -8,12 +8,14 @@ import com.roomsplits.server.db.GroupsTable
 import com.roomsplits.server.db.UsersTable
 import com.roomsplits.server.db.fromDb
 import com.roomsplits.server.db.toDb
+import com.roomsplits.server.plugins.ConflictException
 import com.roomsplits.server.plugins.ResourceNotFoundException
 import com.roomsplits.shared.api.GroupInvite
 import com.roomsplits.shared.api.InvitePreview
 import com.roomsplits.shared.model.ActivityDetails
 import com.roomsplits.shared.model.ActivityType
 import com.roomsplits.shared.model.Group
+import com.roomsplits.shared.model.GroupType
 import com.roomsplits.shared.model.MemberRole
 import com.roomsplits.shared.validation.InviteCodes
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -97,12 +99,18 @@ class InviteService(
             }.any()
             if (!alreadyIn) {
                 val user = UsersTable.selectAll().where { UsersTable.id eq userId }.single()
+                val isDirect = GroupsTable.selectAll().where { GroupsTable.id eq groupId }.single()[GroupsTable.type] ==
+                    GroupType.DIRECT
                 val placeholder = GroupMembersTable.selectAll()
                     .where {
-                        active and GroupMembersTable.userId.isNull() and
-                            (GroupMembersTable.email eq user[UsersTable.email])
+                        val unclaimed = active and GroupMembersTable.userId.isNull()
+                        // A 1:1 invite is for the friend it was made for, whatever email they signed up with.
+                        if (isDirect) unclaimed else unclaimed and (GroupMembersTable.email eq user[UsersTable.email])
                     }
                     .firstOrNull()
+                if (isDirect && placeholder == null) {
+                    throw ConflictException("This invite was for someone else.")
+                }
                 val now = clock.now().toDb()
                 if (placeholder != null) {
                     GroupMembersTable.update({ GroupMembersTable.id eq placeholder[GroupMembersTable.id] }) {

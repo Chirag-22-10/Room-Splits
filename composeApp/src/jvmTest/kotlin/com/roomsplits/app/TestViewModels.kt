@@ -8,6 +8,7 @@ import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.SettlementRepository
 import com.roomsplits.app.domain.GetGroupBalances
 import com.roomsplits.app.domain.GetOverallBalances
+import com.roomsplits.app.domain.RefreshEverything
 import com.roomsplits.app.ui.screens.groups.GroupDetailViewModel
 import com.roomsplits.app.ui.screens.groups.GroupsViewModel
 import io.ktor.client.HttpClient
@@ -40,5 +41,9 @@ fun groupsViewModel(
     http: HttpClient,
 ): GroupsViewModel {
     val settlements = SettlementRepository(SettlementApi(http), db)
-    return GroupsViewModel(groups, expenses, settlements, GetOverallBalances(groups, expenses, settlements, auth))
+    return GroupsViewModel(
+        groups,
+        RefreshEverything(groups, expenses, settlements),
+        GetOverallBalances(groups, expenses, settlements, auth),
+    )
 }

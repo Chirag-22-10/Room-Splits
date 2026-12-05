@@ -1,18 +1,14 @@
 package com.roomsplits.app.ui.screens.groups
 
 import androidx.lifecycle.viewModelScope
-import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
-import com.roomsplits.app.data.repository.SettlementRepository
 import com.roomsplits.app.domain.GetOverallBalances
+import com.roomsplits.app.domain.RefreshEverything
 import com.roomsplits.app.ui.mvi.MviViewModel
 import com.roomsplits.shared.balance.OverallBalances
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.result.AppError
 import com.roomsplits.shared.result.AppResult
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 data class GroupsState(
@@ -38,13 +34,15 @@ sealed interface GroupsEffect {
 
 class GroupsViewModel(
     private val groups: GroupRepository,
-    private val expenses: ExpenseRepository,
-    private val settlements: SettlementRepository,
+    private val refreshEverything: RefreshEverything,
     overallBalances: GetOverallBalances,
 ) : MviViewModel<GroupsState, GroupsIntent, GroupsEffect>(GroupsState()) {
     init {
         viewModelScope.launch {
-            groups.observeGroups().collect { list -> setState { copy(groups = list, loading = false) } }
+            // 1:1 groups live under Friends; their balances still count in the totals below.
+            groups.observeGroups().collect { list ->
+                setState { copy(groups = list.filterNot { it.isDirect }, loading = false) }
+            }
         }
         viewModelScope.launch {
             overallBalances().collect { friends ->
@@ -70,16 +68,7 @@ class GroupsViewModel(
         if (currentState.refreshing) return
         setState { copy(refreshing = userInitiated) }
         viewModelScope.launch {
-            val result = groups.refresh()
-            // Balances on this screen need every group's expenses, not just the ones opened so far.
-            if (result is AppResult.Success) {
-                coroutineScope {
-                    result.value.flatMap {
-                        listOf(async { expenses.refresh(it.id) }, async { settlements.refresh(it.id) })
-                    }
-                        .awaitAll()
-                }
-            }
+            val result = refreshEverything()
             setState { copy(refreshing = false) }
             if (result is AppResult.Failure) {
                 val message = if (result.error is AppError.Network) {
