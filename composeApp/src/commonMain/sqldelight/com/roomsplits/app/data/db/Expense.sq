@@ -1,25 +1,36 @@
 -- Expenses with payers and splits embedded in the JSON payload.
+-- sync_state: 0 = confirmed by the server, 1 = saving, 2 = saved on this device only (not sent yet).
 CREATE TABLE expense_entity (
     id TEXT NOT NULL PRIMARY KEY,
     group_id TEXT NOT NULL,
     date TEXT NOT NULL,
     updated_at INTEGER NOT NULL,
-    json TEXT NOT NULL
+    json TEXT NOT NULL,
+    sync_state INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX expense_by_group ON expense_entity(group_id, date);
 
 upsert:
-INSERT OR REPLACE INTO expense_entity(id, group_id, date, updated_at, json) VALUES (?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO expense_entity(id, group_id, date, updated_at, json, sync_state) VALUES (?, ?, ?, ?, ?, ?);
 
 selectByGroup:
-SELECT json FROM expense_entity WHERE group_id = ? ORDER BY date DESC, updated_at DESC;
+SELECT json, sync_state FROM expense_entity WHERE group_id = ? ORDER BY date DESC, updated_at DESC;
 
 selectAll:
-SELECT json FROM expense_entity ORDER BY date DESC, updated_at DESC;
+SELECT json, sync_state FROM expense_entity ORDER BY date DESC, updated_at DESC;
 
 selectById:
-SELECT json FROM expense_entity WHERE id = ?;
+SELECT json, sync_state FROM expense_entity WHERE id = ?;
+
+selectSyncedIdsByGroup:
+SELECT id FROM expense_entity WHERE group_id = ? AND sync_state = 0;
+
+selectUnsynced:
+SELECT json, sync_state FROM expense_entity WHERE sync_state != 0 ORDER BY updated_at;
+
+setSyncState:
+UPDATE expense_entity SET sync_state = ? WHERE id = ?;
 
 deleteById:
 DELETE FROM expense_entity WHERE id = ?;

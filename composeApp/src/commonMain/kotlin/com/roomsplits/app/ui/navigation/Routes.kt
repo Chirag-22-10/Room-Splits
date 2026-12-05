@@ -26,6 +26,11 @@ import kotlin.reflect.KClass
 
 @Serializable data class GroupDetailRoute(val groupId: String)
 
+/** Joins a group by invite; [code] is prefilled when opened from a link. */
+@Serializable data class JoinGroupRoute(val code: String? = null)
+
+@Serializable data class ExpenseDetailRoute(val groupId: String, val expenseId: String)
+
 /** Adds an expense to [groupId], or edits [expenseId] when set. */
 @Serializable data class ExpenseEditorRoute(val groupId: String, val expenseId: String? = null)
 
