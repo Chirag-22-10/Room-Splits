@@ -2,7 +2,9 @@ package com.roomsplits.app.ui.screens.groups
 
 import androidx.lifecycle.viewModelScope
 import com.roomsplits.app.data.repository.AuthRepository
+import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
+import com.roomsplits.app.data.repository.LocalExpense
 import com.roomsplits.app.ui.mvi.MviViewModel
 import com.roomsplits.shared.api.GroupInvite
 import com.roomsplits.shared.model.Group
@@ -34,7 +36,11 @@ data class GroupDetailState(
     /** Leave or delete, waiting for confirmation. */
     val confirmGroupAction: GroupAction? = null,
     val groupActionInProgress: Boolean = false,
+    val expenses: List<LocalExpense> = emptyList(),
 ) {
+    /** The signed-in user's member id in this group. */
+    val myMemberId: String? get() = currentUserId?.let { group?.memberFor(it)?.id }
+
     val isOwner: Boolean get() = group?.members?.any { it.userId == currentUserId && it.role == MemberRole.OWNER } ==
         true
 }
@@ -91,15 +97,22 @@ sealed interface GroupDetailEffect {
     data object Closed : GroupDetailEffect
 }
 
-class GroupDetailViewModel(groupId: String, private val groups: GroupRepository, auth: AuthRepository) :
-    MviViewModel<GroupDetailState, GroupDetailIntent, GroupDetailEffect>(
-        GroupDetailState(groupId = groupId, currentUserId = auth.currentUser?.id),
-    ) {
+class GroupDetailViewModel(
+    groupId: String,
+    private val groups: GroupRepository,
+    private val expenses: ExpenseRepository,
+    auth: AuthRepository,
+) : MviViewModel<GroupDetailState, GroupDetailIntent, GroupDetailEffect>(
+    GroupDetailState(groupId = groupId, currentUserId = auth.currentUser?.id),
+) {
     init {
         viewModelScope.launch {
             groups.observeGroup(groupId).collect { group ->
                 if (group != null) setState { copy(group = group, loadError = null) }
             }
+        }
+        viewModelScope.launch {
+            expenses.observeGroupExpenses(groupId).collect { setState { copy(expenses = it) } }
         }
         refresh(userInitiated = false)
     }
@@ -238,6 +251,8 @@ class GroupDetailViewModel(groupId: String, private val groups: GroupRepository,
         setState { copy(refreshing = true, loadError = null) }
         viewModelScope.launch {
             val error = (groups.refreshGroup(currentState.groupId) as? AppResult.Failure)?.error
+            // Expenses are refreshed after the group so a removed member's cache is already gone.
+            if (error == null) expenses.refresh(currentState.groupId)
             // One state update, so observers never see "finished" without the outcome.
             setState {
                 when {

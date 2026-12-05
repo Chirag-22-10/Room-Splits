@@ -46,10 +46,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +72,7 @@ import com.roomsplits.app.ui.components.GroupTile
 import com.roomsplits.app.ui.components.Pill
 import com.roomsplits.app.ui.components.SecondaryButton
 import com.roomsplits.app.ui.mvi.CollectEffects
+import com.roomsplits.app.ui.screens.expenses.ExpenseList
 import com.roomsplits.app.ui.theme.spacing
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
@@ -86,10 +89,19 @@ fun GroupDetailScreen(
     onEdit: () -> Unit,
     onAddExpense: () -> Unit,
     modifier: Modifier = Modifier,
+    message: String? = null,
+    onConsumeMessage: () -> Unit = {},
     viewModel: GroupDetailViewModel = koinViewModel(key = "group-$groupId") { parametersOf(groupId) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val currentOnConsumeMessage by rememberUpdatedState(onConsumeMessage)
+    LaunchedEffect(message) {
+        if (message != null) {
+            currentOnConsumeMessage()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
             is GroupDetailEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
@@ -310,11 +322,16 @@ private fun GroupBody(group: Group, state: GroupDetailState, onIntent: (GroupDet
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     when (state.tab) {
-                        GroupTab.Expenses -> EmptyState(
-                            icon = Icons.AutoMirrored.Outlined.ReceiptLong,
-                            title = "No expenses yet",
-                            message = "Add the first bill. Room Splits works out who owes whom.",
-                        )
+                        GroupTab.Expenses -> if (state.expenses.isEmpty()) {
+                            EmptyState(
+                                icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                                title = "No expenses yet",
+                                message = "Add the first bill. Room Splits works out who owes whom.",
+                            )
+                        } else {
+                            // Bottom padding keeps the last row clear of the floating button.
+                            ExpenseList(state.expenses, group, state.myMemberId, Modifier.padding(bottom = 72.dp))
+                        }
 
                         GroupTab.Balances -> EmptyState(
                             icon = Icons.Outlined.Handshake,

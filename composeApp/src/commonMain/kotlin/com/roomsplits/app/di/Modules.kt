@@ -16,6 +16,7 @@ import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.ui.screens.account.AccountViewModel
 import com.roomsplits.app.ui.screens.auth.LoginViewModel
 import com.roomsplits.app.ui.screens.auth.SignupViewModel
+import com.roomsplits.app.ui.screens.expenses.ExpenseEditorViewModel
 import com.roomsplits.app.ui.screens.groups.GroupDetailViewModel
 import com.roomsplits.app.ui.screens.groups.GroupEditorViewModel
 import com.roomsplits.app.ui.screens.groups.GroupsViewModel
@@ -57,7 +58,8 @@ val viewModelModule = module {
     viewModelOf(::AccountViewModel)
     viewModelOf(::GroupsViewModel)
     viewModel { params -> GroupEditorViewModel(params.getOrNull(), get(), get()) }
-    viewModel { params -> GroupDetailViewModel(params.get(), get(), get()) }
+    viewModel { params -> GroupDetailViewModel(params.get(), get(), get(), get()) }
+    viewModel { params -> ExpenseEditorViewModel(params.get(), get(), get(), get()) }
     viewModel { params -> JoinGroupViewModel(params.getOrNull(), get()) }
     viewModelOf(::LoginViewModel)
     viewModelOf(::SignupViewModel)

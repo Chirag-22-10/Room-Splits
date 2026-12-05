@@ -19,6 +19,7 @@ import com.roomsplits.app.ui.screens.PlaceholderScreen
 import com.roomsplits.app.ui.screens.account.AccountScreen
 import com.roomsplits.app.ui.screens.auth.LoginScreen
 import com.roomsplits.app.ui.screens.auth.SignupScreen
+import com.roomsplits.app.ui.screens.expenses.ExpenseEditorScreen
 import com.roomsplits.app.ui.screens.groups.GroupDetailScreen
 import com.roomsplits.app.ui.screens.groups.GroupEditorScreen
 import com.roomsplits.app.ui.screens.groups.GroupsScreen
@@ -93,11 +94,14 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
             composable<AccountRoute> { AccountScreen() }
             composable<GroupDetailRoute> { entry ->
                 val groupId = entry.toRoute<GroupDetailRoute>().groupId
+                val message by entry.savedStateHandle.getStateFlow<String?>(MESSAGE_KEY, null).collectAsState()
                 GroupDetailScreen(
                     groupId = groupId,
                     onBack = navController::navigateUp,
                     onEdit = { navController.navigate(GroupEditorRoute(groupId)) },
                     onAddExpense = { navController.navigate(ExpenseEditorRoute(groupId)) },
+                    message = message,
+                    onConsumeMessage = { entry.savedStateHandle[MESSAGE_KEY] = null },
                 )
             }
             composable<JoinGroupRoute> { entry ->
@@ -109,12 +113,26 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
                     },
                 )
             }
-            composable<ExpenseEditorRoute> {
-                PlaceholderScreen(title = "Add expense", onBack = navController::navigateUp)
+            composable<ExpenseEditorRoute> { entry ->
+                ExpenseEditorScreen(
+                    groupId = entry.toRoute<ExpenseEditorRoute>().groupId,
+                    onClose = { savedOffline ->
+                        if (savedOffline == true) {
+                            navController.previousBackStackEntry?.savedStateHandle?.set(
+                                MESSAGE_KEY,
+                                "Saved on this device. It'll sync when you're back online.",
+                            )
+                        }
+                        navController.navigateUp()
+                    },
+                )
             }
         }
     }
 }
+
+/** Saved-state key for a one-off message a screen leaves for the one below it. */
+private const val MESSAGE_KEY = "message"
 
 fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
     navigate(destination.route) {

@@ -9,9 +9,11 @@ import com.roomsplits.app.data.db.DatabaseProvider
 import com.roomsplits.app.data.db.JvmSqlDriverFactory
 import com.roomsplits.app.data.remote.AppConfig
 import com.roomsplits.app.data.remote.AuthApi
+import com.roomsplits.app.data.remote.ExpenseApi
 import com.roomsplits.app.data.remote.GroupApi
 import com.roomsplits.app.data.remote.createHttpClient
 import com.roomsplits.app.data.repository.AuthRepository
+import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.ui.theme.RoomSplitsTheme
 import com.roomsplits.shared.api.AppJson
@@ -59,6 +61,7 @@ class InviteFlowTest {
     private val preview = InvitePreview("K7QF2M9X", "Flat 4B", GroupType.HOME, 3, "Asha Mehta", alreadyMember = false)
     private val calls = mutableListOf<String>()
     private lateinit var db: DatabaseProvider
+    private lateinit var expenses: ExpenseRepository
 
     private fun repos(): Pair<GroupRepository, AuthRepository> {
         val engine = MockEngine { request ->
@@ -100,6 +103,7 @@ class InviteFlowTest {
         }
         val http = createHttpClient(engine, AppConfig("https://api.test", false))
         db = DatabaseProvider(JvmSqlDriverFactory(null))
+        expenses = ExpenseRepository(ExpenseApi(http), db)
         return GroupRepository(GroupApi(http), db) to
             AuthRepository(AuthApi(http), SessionTokens(InMemoryTokenStorage()), db)
     }
@@ -143,7 +147,7 @@ class InviteFlowTest {
     @Test
     fun groupDetailLoadsAnInviteForTheDialog() = runTest {
         val (groups, auth) = repos()
-        val vm = GroupDetailViewModel("g1", groups, auth)
+        val vm = GroupDetailViewModel("g1", groups, expenses, auth)
         vm.state.first { it.group != null && !it.refreshing }
         vm.onIntent(GroupDetailIntent.OpenInvite)
         assertEquals("K7QF2M9X", vm.state.first { it.invite?.invite != null }.invite!!.invite!!.code)

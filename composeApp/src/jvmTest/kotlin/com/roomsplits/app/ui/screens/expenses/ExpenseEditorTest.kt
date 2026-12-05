@@ -1,0 +1,247 @@
+package com.roomsplits.app.ui.screens.expenses
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.runComposeUiTest
+import com.roomsplits.app.data.auth.InMemoryTokenStorage
+import com.roomsplits.app.data.auth.SessionTokens
+import com.roomsplits.app.data.db.DatabaseProvider
+import com.roomsplits.app.data.db.JvmSqlDriverFactory
+import com.roomsplits.app.data.remote.AppConfig
+import com.roomsplits.app.data.remote.AuthApi
+import com.roomsplits.app.data.remote.ExpenseApi
+import com.roomsplits.app.data.remote.GroupApi
+import com.roomsplits.app.data.remote.createHttpClient
+import com.roomsplits.app.data.repository.AuthRepository
+import com.roomsplits.app.data.repository.ExpenseRepository
+import com.roomsplits.app.data.repository.GroupRepository
+import com.roomsplits.app.data.repository.LocalExpense
+import com.roomsplits.app.data.repository.SyncState
+import com.roomsplits.app.ui.theme.RoomSplitsTheme
+import com.roomsplits.shared.api.AppJson
+import com.roomsplits.shared.api.AuthTokens
+import com.roomsplits.shared.api.ExpenseRequest
+import com.roomsplits.shared.model.Expense
+import com.roomsplits.shared.model.ExpenseSplit
+import com.roomsplits.shared.model.Group
+import com.roomsplits.shared.model.GroupType
+import com.roomsplits.shared.model.Member
+import com.roomsplits.shared.model.Payment
+import com.roomsplits.shared.model.User
+import com.roomsplits.shared.split.SplitMode
+import com.roomsplits.shared.validation.ExpenseCheck
+import com.roomsplits.shared.validation.ExpenseValidation
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
+import java.io.IOException
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
+class ExpenseEditorTest {
+    @BeforeTest
+    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @AfterTest
+    fun tearDown() = Dispatchers.resetMain()
+
+    private val now = Instant.fromEpochSeconds(0)
+    private val group = Group(
+        "g1", "Flat 4B", GroupType.HOME, "INR", true, "u1", now, now,
+        listOf(
+            Member("m1", "u1", "Asha", joinedAt = now),
+            Member("m2", "u2", "Rahul", joinedAt = now),
+            Member("m3", null, "Meera", joinedAt = now),
+        ),
+    )
+    private var online = true
+    private var posted: ExpenseRequest? = null
+
+    private suspend fun setup(): Triple<ExpenseEditorViewModel, ExpenseRepository, DatabaseProvider> {
+        val engine = MockEngine { request ->
+            if (!online) throw IOException("offline")
+            val json = headersOf(HttpHeaders.ContentType, "application/json")
+            if (request.method == HttpMethod.Post) {
+                val body = AppJson.decodeFromString(ExpenseRequest.serializer(), (request.body as TextContent).text)
+                posted = body
+                val splits = (ExpenseValidation.check(body, setOf("m1", "m2", "m3")) as ExpenseCheck.Valid).splits
+                val expense = Expense(
+                    body.id, "g1", body.description, body.amount, body.currency, body.date, body.splitMode,
+                    body.payers, splits, body.notes, "u1", now, now,
+                )
+                respond(AppJson.encodeToString(Expense.serializer(), expense), HttpStatusCode.Created, json)
+            } else {
+                respond(AppJson.encodeToString(Group.serializer(), group), HttpStatusCode.OK, json)
+            }
+        }
+        val http = createHttpClient(engine, AppConfig("https://api.test", false))
+        val db = DatabaseProvider(JvmSqlDriverFactory(null))
+        val groups = GroupRepository(GroupApi(http), db)
+        groups.refreshGroup("g1")
+        val tokens = SessionTokens(InMemoryTokenStorage())
+        val auth = AuthRepository(AuthApi(http), tokens, db)
+        // Signed in the way a relaunch does it: stored tokens and user, then restore().
+        tokens.set(AuthTokens("access", "refresh", Instant.fromEpochSeconds(Long.MAX_VALUE / 2000)))
+        auth.updateUser(User("u1", "Asha", "asha@example.com", "INR", now))
+        auth.restore()
+        val expenses = ExpenseRepository(ExpenseApi(http), db)
+        val vm = ExpenseEditorViewModel("g1", groups, expenses, auth, initialDate = LocalDate(2026, 12, 5))
+        vm.state.first { it.group != null }
+        return Triple(vm, expenses, db)
+    }
+
+    @Test
+    fun defaultsToMePayingAndEveryoneSharing() = runTest {
+        val (vm) = setup()
+        val state = vm.state.value
+        assertEquals("m1", state.paidBy)
+        assertEquals(listOf("m1", "m2", "m3"), state.participantIds)
+        assertEquals("m1", state.currentMemberId)
+    }
+
+    @Test
+    fun previewSplitsEquallyAsYouType() = runTest {
+        val (vm) = setup()
+        vm.onIntent(ExpenseEditorIntent.AmountChanged("100"))
+        assertEquals(mapOf("m1" to 3334L, "m2" to 3333L, "m3" to 3333L), vm.state.value.shares)
+        vm.onIntent(ExpenseEditorIntent.ParticipantToggled("m3"))
+        assertEquals(mapOf("m1" to 5000L, "m2" to 5000L), vm.state.value.shares)
+    }
+
+    @Test
+    fun amountFieldIgnoresWhatCannotBeAnAmount() = runTest {
+        val (vm) = setup()
+        listOf("12", "12.", "12.5", "12.50").forEach {
+            vm.onIntent(ExpenseEditorIntent.AmountChanged(it))
+            assertEquals(it, vm.state.value.amountText)
+        }
+        listOf("12.505", "12a", "-3", "1.2.3").forEach {
+            vm.onIntent(ExpenseEditorIntent.AmountChanged(it))
+            assertEquals("12.50", vm.state.value.amountText, it)
+        }
+        assertTrue(ExpenseEditorViewModel.isAmountInput("1200", 0))
+        assertFalse(ExpenseEditorViewModel.isAmountInput("12.5", 0))
+    }
+
+    @Test
+    fun savingSendsTheExpenseAndClosesTheScreen() = runTest {
+        val (vm, expenses) = setup()
+        vm.onIntent(ExpenseEditorIntent.DescriptionChanged("Groceries"))
+        vm.onIntent(ExpenseEditorIntent.AmountChanged("900"))
+        vm.onIntent(ExpenseEditorIntent.PaidByChanged("m2"))
+        vm.onIntent(ExpenseEditorIntent.ParticipantToggled("m1"))
+        vm.onIntent(ExpenseEditorIntent.Save)
+
+        assertEquals(ExpenseEditorEffect.Saved(offline = false), vm.effects.first())
+        val sent = posted!!
+        assertEquals(90000L, sent.amount)
+        assertEquals(SplitMode.EQUAL, sent.splitMode)
+        assertEquals(listOf(Payment("m2", 90000)), sent.payers)
+        assertEquals(listOf("m2", "m3"), sent.splits.map { it.memberId })
+        assertEquals(LocalDate(2026, 12, 5), sent.date)
+        val saved = expenses.observeGroupExpenses("g1").first().single()
+        assertEquals(listOf(45000L, 45000), saved.expense.splits.map { it.amount })
+    }
+
+    @Test
+    fun savingOfflineStillSucceeds() = runTest {
+        val (vm, expenses) = setup()
+        online = false
+        vm.onIntent(ExpenseEditorIntent.DescriptionChanged("Taxi"))
+        vm.onIntent(ExpenseEditorIntent.AmountChanged("300"))
+        vm.onIntent(ExpenseEditorIntent.Save)
+        assertEquals(ExpenseEditorEffect.Saved(offline = true), vm.effects.first())
+        assertEquals(SyncState.LOCAL_ONLY, expenses.observeGroupExpenses("g1").first().single().sync)
+    }
+
+    @Test
+    fun problemsShowOnTheirFields() = runTest {
+        val (vm) = setup()
+        vm.onIntent(ExpenseEditorIntent.AllParticipantsToggled) // clears everyone
+        vm.onIntent(ExpenseEditorIntent.Save)
+        val errors = vm.state.first { !it.saving && it.errors.isNotEmpty() }.errors
+        assertEquals("Add a description.", errors["description"])
+        assertEquals("Enter an amount greater than zero.", errors["amount"])
+        assertTrue(posted == null)
+
+        vm.onIntent(ExpenseEditorIntent.DescriptionChanged("Rent"))
+        vm.onIntent(ExpenseEditorIntent.AmountChanged("10"))
+        vm.onIntent(ExpenseEditorIntent.Save)
+        val next = vm.state.first { !it.saving && "splits" in it.errors }.errors
+        assertEquals("Choose at least one person to split with.", next["splits"])
+        assertTrue("description" !in next)
+    }
+
+    @Test
+    fun screenShowsPerPersonAmounts() = runComposeUiTest {
+        val state = ExpenseEditorState(
+            groupId = "g1",
+            group = group,
+            currentMemberId = "m1",
+            description = "Dinner",
+            amountText = "90",
+            date = LocalDate(2026, 12, 5),
+            paidBy = "m1",
+            participants = setOf("m1", "m2"),
+        )
+        setContent { RoomSplitsTheme { ExpenseEditorContent(state, {}, {}) } }
+        onNodeWithText("Split equally between").assertExists()
+        assertEquals(2, onAllNodesWithText("₹45.00").fetchSemanticsNodes().size)
+        onNodeWithContentDescription("Cancel").assertExists()
+        onNodeWithText("Rahul").assertExists()
+        onNodeWithText("Meera").assertExists()
+    }
+
+    @Test
+    fun expenseRowsSayWhatItMeansForYou() {
+        val expense = Expense(
+            "e1", "g1", "Dinner", 90000, "INR", LocalDate(2026, 12, 5), SplitMode.EQUAL,
+            listOf(Payment("m1", 90000)),
+            listOf(
+                ExpenseSplit("m1", 0, 30000),
+                ExpenseSplit("m2", 0, 30000),
+                ExpenseSplit("m3", 0, 30000),
+            ),
+            createdBy = "u1", createdAt = now, updatedAt = now,
+        )
+        assertEquals(Impact(ImpactKind.Lent, 60000), impact(expense, "m1"))
+        assertEquals(Impact(ImpactKind.Borrowed, 30000), impact(expense, "m2"))
+        assertEquals(Impact(ImpactKind.NotInvolved, null), impact(expense, "m4"))
+        assertEquals("You paid ₹900.00", paidSummary(expense, group, "m1"))
+        assertEquals("Asha paid ₹900.00", paidSummary(expense, group, "m2"))
+        val shared = expense.copy(payers = listOf(Payment("m1", 50000), Payment("m2", 40000)))
+        assertEquals("2 people paid ₹900.00", paidSummary(shared, group, "m3"))
+
+        runComposeUiTest {
+            setContent {
+                RoomSplitsTheme {
+                    ExpenseList(listOf(LocalExpense(expense, SyncState.LOCAL_ONLY)), group, myMemberId = "m2")
+                }
+            }
+            onNodeWithText("December 2026").assertExists()
+            onNodeWithContentDescription(
+                "Dinner, ₹900.00, Asha paid ₹900.00, you borrowed ₹300.00, Not synced yet",
+            ).assertExists()
+        }
+    }
+}

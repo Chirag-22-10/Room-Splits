@@ -11,9 +11,11 @@ import com.roomsplits.app.data.db.DatabaseProvider
 import com.roomsplits.app.data.db.JvmSqlDriverFactory
 import com.roomsplits.app.data.remote.AppConfig
 import com.roomsplits.app.data.remote.AuthApi
+import com.roomsplits.app.data.remote.ExpenseApi
 import com.roomsplits.app.data.remote.GroupApi
 import com.roomsplits.app.data.remote.createHttpClient
 import com.roomsplits.app.data.repository.AuthRepository
+import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.ui.theme.RoomSplitsTheme
 import com.roomsplits.shared.api.AddMemberRequest
@@ -88,6 +90,7 @@ class MemberManagementTest {
             GroupDetailViewModel(
                 "g1",
                 GroupRepository(GroupApi(http), db),
+                ExpenseRepository(ExpenseApi(http), db),
                 AuthRepository(AuthApi(http), SessionTokens(InMemoryTokenStorage()), db),
             )
         vm.state.first { it.group != null && !it.refreshing }
