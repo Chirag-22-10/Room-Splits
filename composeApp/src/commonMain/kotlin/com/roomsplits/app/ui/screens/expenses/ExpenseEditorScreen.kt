@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -77,6 +78,7 @@ import com.roomsplits.app.ui.mvi.CollectEffects
 import com.roomsplits.app.ui.theme.amountTypography
 import com.roomsplits.app.ui.theme.extendedColors
 import com.roomsplits.app.ui.theme.spacing
+import com.roomsplits.shared.model.Currencies
 import com.roomsplits.shared.model.ExpenseCategory
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.money.Money
@@ -219,6 +221,37 @@ private fun CategoryButton(
     }
 }
 
+/** The amount's currency; tap to pick another (e.g. a hotel paid in baht on a trip). */
+@Composable
+private fun CurrencyButton(currency: String, enabled: Boolean, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(
+            onClick = { open = true },
+            enabled = enabled,
+            modifier = Modifier.semantics {
+                contentDescription =
+                    "Currency: $currency. Change currency"
+            },
+        ) {
+            Text(currency, style = MaterialTheme.typography.titleMedium)
+            Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Currencies.all.forEach { info ->
+                DropdownMenuItem(
+                    text = { Text("${info.code} · ${info.name}") },
+                    trailingIcon = { Text(info.symbol, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    onClick = {
+                        onSelect(info.code)
+                        open = false
+                    },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun AmountField(state: ExpenseEditorState, onIntent: (ExpenseEditorIntent) -> Unit) {
     OutlinedTextField(
@@ -227,7 +260,11 @@ private fun AmountField(state: ExpenseEditorState, onIntent: (ExpenseEditorInten
         label = { Text("Amount") },
         placeholder = { Text(if (state.decimals == 0) "0" else "0.00") },
         prefix = { Text(MoneyFormat.symbolOf(state.currency)) },
-        suffix = { Text(state.currency) },
+        trailingIcon = {
+            CurrencyButton(state.currency, enabled = !state.saving) {
+                onIntent(ExpenseEditorIntent.CurrencyChanged(it))
+            }
+        },
         isError = state.errors["amount"] != null,
         supportingText = state.errors["amount"]?.let { { Text(it) } },
         textStyle = MaterialTheme.amountTypography.large,

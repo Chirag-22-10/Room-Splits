@@ -3,6 +3,7 @@ package com.roomsplits.server
 import com.roomsplits.server.config.DatabaseConfig
 import com.roomsplits.server.config.JwtConfig
 import com.roomsplits.server.config.ServerConfig
+import com.roomsplits.server.rates.RateProvider
 import com.roomsplits.shared.api.AppJson
 import com.roomsplits.shared.api.AuthResponse
 import com.roomsplits.shared.api.SignupRequest
@@ -44,9 +45,11 @@ fun testConfig(authRequestsPerMinute: Int = 100) = ServerConfig(
 fun serverTest(
     config: ServerConfig = testConfig(),
     clock: Clock = Clock.System,
+    // Tests never reach the real exchange-rate source.
+    rateProvider: RateProvider = RateProvider { null },
     block: suspend ApplicationTestBuilder.(client: HttpClient) -> Unit,
 ) = testApplication {
-    application { module(config, clock) }
+    application { module(config, clock, rateProvider) }
     val client = createClient { install(ContentNegotiation) { json(AppJson) } }
     block(client)
 }

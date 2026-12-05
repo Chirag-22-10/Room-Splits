@@ -8,6 +8,7 @@ import com.roomsplits.app.data.remote.AuthApi
 import com.roomsplits.app.data.remote.ExpenseApi
 import com.roomsplits.app.data.remote.GroupApi
 import com.roomsplits.app.data.remote.HealthApi
+import com.roomsplits.app.data.remote.RatesApi
 import com.roomsplits.app.data.remote.SessionAuth
 import com.roomsplits.app.data.remote.SettlementApi
 import com.roomsplits.app.data.remote.createHttpClient
@@ -16,6 +17,7 @@ import com.roomsplits.app.data.repository.ActivityRepository
 import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
+import com.roomsplits.app.data.repository.RatesRepository
 import com.roomsplits.app.data.repository.SettlementRepository
 import com.roomsplits.app.data.sync.Outbox
 import com.roomsplits.app.data.sync.SyncScheduler
@@ -60,6 +62,7 @@ val networkModule = module {
     singleOf(::ExpenseApi)
     singleOf(::SettlementApi)
     singleOf(::ActivityApi)
+    singleOf(::RatesApi)
 }
 
 val dataModule = module {
@@ -72,6 +75,7 @@ val dataModule = module {
     single { SyncScheduler(get(), get()) }
     singleOf(::SettlementRepository)
     singleOf(::ActivityRepository)
+    single { RatesRepository(get(), get()) }
     singleOf(::GetGroupBalances)
     singleOf(::GetOverallBalances)
     singleOf(::GetFriends)
@@ -86,7 +90,7 @@ val viewModelModule = module {
     viewModelOf(::FriendsViewModel)
     viewModel { params -> FriendDetailViewModel(params.get(), get(), get(), get()) }
     viewModel { params -> GroupEditorViewModel(params.getOrNull(), get(), get()) }
-    viewModel { params -> GroupDetailViewModel(params.get(), get(), get(), get(), get(), get()) }
+    viewModel { params -> GroupDetailViewModel(params.get(), get(), get(), get(), get(), get(), get()) }
     // Positional: both parameters are Strings, so lookup by type would mix them up.
     viewModel { params ->
         ExpenseEditorViewModel(params[0], params.values.getOrNull(1) as String?, get(), get(), get())

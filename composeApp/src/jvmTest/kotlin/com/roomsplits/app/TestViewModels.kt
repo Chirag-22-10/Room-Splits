@@ -1,10 +1,12 @@
 package com.roomsplits.app
 
 import com.roomsplits.app.data.db.DatabaseProvider
+import com.roomsplits.app.data.remote.RatesApi
 import com.roomsplits.app.data.remote.SettlementApi
 import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
+import com.roomsplits.app.data.repository.RatesRepository
 import com.roomsplits.app.data.repository.SettlementRepository
 import com.roomsplits.app.domain.GetGroupBalances
 import com.roomsplits.app.domain.GetOverallBalances
@@ -30,6 +32,7 @@ fun groupDetailViewModel(
         auth,
         GetGroupBalances(groups, expenses, settlements),
         settlements,
+        RatesRepository(RatesApi(http), db),
     )
 }
 
@@ -45,5 +48,7 @@ fun groupsViewModel(
         groups,
         RefreshEverything(groups, expenses, settlements),
         GetOverallBalances(groups, expenses, settlements, auth),
+        RatesRepository(RatesApi(http), db),
+        auth,
     )
 }

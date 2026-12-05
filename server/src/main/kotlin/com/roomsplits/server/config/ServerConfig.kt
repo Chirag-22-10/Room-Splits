@@ -31,6 +31,8 @@ data class ServerConfig(
     val bcryptCost: Int = 12,
     /** Where receipt images are stored. */
     val receiptsDir: String = "data/receipts",
+    /** Exchange-rate source; `{base}` is replaced with a currency code. Only codes are ever sent. */
+    val ratesUrl: String = "https://open.er-api.com/v6/latest/{base}",
 ) {
     companion object {
         fun fromEnv(env: Map<String, String> = System.getenv()): ServerConfig = ServerConfig(
@@ -50,6 +52,7 @@ data class ServerConfig(
             authRequestsPerMinute = env["AUTH_REQUESTS_PER_MINUTE"]?.toInt() ?: 20,
             appBaseUrl = (env["APP_BASE_URL"] ?: "http://localhost:3000").trimEnd('/'),
             receiptsDir = env["RECEIPTS_DIR"] ?: "data/receipts",
+            ratesUrl = env["EXCHANGE_RATES_URL"] ?: "https://open.er-api.com/v6/latest/{base}",
         )
 
         fun randomSecret(): String = ByteArray(48).also(SecureRandom()::nextBytes)

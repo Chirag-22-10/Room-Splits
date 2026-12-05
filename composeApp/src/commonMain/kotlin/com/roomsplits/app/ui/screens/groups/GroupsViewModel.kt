@@ -1,7 +1,9 @@
 package com.roomsplits.app.ui.screens.groups
 
 import androidx.lifecycle.viewModelScope
+import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.GroupRepository
+import com.roomsplits.app.data.repository.RatesRepository
 import com.roomsplits.app.domain.GetOverallBalances
 import com.roomsplits.app.domain.RefreshEverything
 import com.roomsplits.app.ui.mvi.MviViewModel
@@ -17,6 +19,9 @@ data class GroupsState(
     val owedToYou: Map<String, Long> = emptyMap(),
     /** Per currency: what you owe in total (negative amounts). */
     val youOwe: Map<String, Long> = emptyMap(),
+    /** With amounts in several currencies: your overall position, roughly, in your default currency. */
+    val approxNet: Long? = null,
+    val homeCurrency: String = "INR",
     /** Your balance in each group, per currency; positive means you're owed. */
     val groupBalances: Map<String, Map<String, Long>> = emptyMap(),
     /** True until the cache has been read once, so the empty state never flashes before data. */
@@ -36,6 +41,8 @@ class GroupsViewModel(
     private val groups: GroupRepository,
     private val refreshEverything: RefreshEverything,
     overallBalances: GetOverallBalances,
+    private val rates: RatesRepository,
+    private val auth: AuthRepository,
 ) : MviViewModel<GroupsState, GroupsIntent, GroupsEffect>(GroupsState()) {
     init {
         viewModelScope.launch {
@@ -55,6 +62,11 @@ class GroupsViewModel(
                     }
                 }
                 setState { copy(owedToYou = owed, youOwe = owe, groupBalances = perGroup) }
+                val home = auth.currentUser?.defaultCurrency ?: "INR"
+                val net = (owed.keys + owe.keys).associateWith { (owed[it] ?: 0) + (owe[it] ?: 0) }
+                val mixed = net.keys.size > 1 || (net.isNotEmpty() && net.keys.single() != home)
+                val approx = if (mixed) rates.rates(home)?.total(net, home) else null
+                setState { copy(approxNet = approx, homeCurrency = home) }
             }
         }
         refresh(userInitiated = false)

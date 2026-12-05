@@ -47,6 +47,7 @@ fun BalancesTab(
     myMemberId: String?,
     onSettle: (Debt?) -> Unit,
     modifier: Modifier = Modifier,
+    approxTotal: Long? = null,
 ) {
     if (balances.isSettled) {
         EmptyState(
@@ -58,7 +59,15 @@ fun BalancesTab(
         return
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md)) {
-        myMemberId?.let { MyPosition(balances.netsFor(it), onSettleUp = { onSettle(null) }) }
+        myMemberId?.let {
+            MyPosition(
+                balances.netsFor(it),
+                approxTotal?.let { total ->
+                    Money(total, group.currency)
+                },
+                onSettleUp = { onSettle(null) },
+            )
+        }
 
         SectionHeader("Suggested payments")
         Text(
@@ -91,7 +100,7 @@ fun BalancesTab(
 }
 
 @Composable
-private fun MyPosition(nets: Map<String, Long>, onSettleUp: () -> Unit) {
+private fun MyPosition(nets: Map<String, Long>, approx: Money?, onSettleUp: () -> Unit) {
     val standing = standingOf(nets)
     val color = standing.color()
     AppCard(Modifier.fillMaxWidth()) {
@@ -110,6 +119,7 @@ private fun MyPosition(nets: Map<String, Long>, onSettleUp: () -> Unit) {
             )
             if (standing != Standing.Settled) {
                 Text(formatAmounts(nets), style = MaterialTheme.amountTypography.large, color = color)
+                approx?.let { ApproxLine(it) }
                 SecondaryButton(
                     "Settle up",
                     onClick = onSettleUp,
@@ -199,4 +209,16 @@ private fun MemberBalanceRow(group: Group, memberId: String, nets: Map<String, L
             }
         }
     }
+}
+
+/** "≈ ₹1,240.00 in total at today's rates": only shown when balances span several currencies. */
+@Composable
+fun ApproxLine(total: Money, modifier: Modifier = Modifier) {
+    val sign = if (total.minor < 0) "−" else ""
+    Text(
+        "≈ $sign${MoneyFormat.display(Money(kotlin.math.abs(total.minor), total.currency))} in total at today's rates",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
 }

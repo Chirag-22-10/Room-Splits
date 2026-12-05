@@ -5,6 +5,7 @@ import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.LocalExpense
+import com.roomsplits.app.data.repository.RatesRepository
 import com.roomsplits.app.data.repository.SettlementRepository
 import com.roomsplits.app.domain.GetGroupBalances
 import com.roomsplits.app.ui.mvi.MviViewModel
@@ -46,6 +47,8 @@ data class GroupDetailState(
     val settlements: List<Settlement> = emptyList(),
     /** A payment waiting for delete confirmation. */
     val confirmDeleteSettlement: Settlement? = null,
+    /** With balances in several currencies: yours, roughly, in the group's currency. */
+    val approxTotal: Long? = null,
 ) {
     /** The signed-in user's member id in this group. */
     val myMemberId: String? get() = currentUserId?.let { group?.memberFor(it)?.id }
@@ -122,6 +125,7 @@ class GroupDetailViewModel(
     auth: AuthRepository,
     groupBalances: GetGroupBalances,
     private val settlements: SettlementRepository,
+    private val rates: RatesRepository,
 ) : MviViewModel<GroupDetailState, GroupDetailIntent, GroupDetailEffect>(
     GroupDetailState(groupId = groupId, currentUserId = auth.currentUser?.id),
 ) {
@@ -135,7 +139,14 @@ class GroupDetailViewModel(
             expenses.observeGroupExpenses(groupId).collect { setState { copy(expenses = it) } }
         }
         viewModelScope.launch {
-            groupBalances(groupId).collect { setState { copy(balances = it) } }
+            groupBalances(groupId).collect { balances ->
+                setState { copy(balances = balances) }
+                val group = currentState.group ?: return@collect
+                val mine = currentState.myMemberId?.let(balances::netsFor).orEmpty()
+                // Only worth a rate lookup when there's more than one currency to add up.
+                val approx = if (mine.size > 1) rates.rates(group.currency)?.total(mine, group.currency) else null
+                setState { copy(approxTotal = approx) }
+            }
         }
         viewModelScope.launch {
             settlements.observeGroupSettlements(groupId).collect { setState { copy(settlements = it) } }

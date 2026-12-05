@@ -381,6 +381,22 @@ class ExpenseEditorTest {
     }
 
     @Test
+    fun anExpenseCanBeInAnotherCurrency() = runTest {
+        val (vm) = setup()
+        vm.onIntent(ExpenseEditorIntent.DescriptionChanged("Hotel"))
+        vm.onIntent(ExpenseEditorIntent.AmountChanged("12.50"))
+        vm.onIntent(ExpenseEditorIntent.CurrencyChanged("JPY"))
+        assertEquals("", vm.state.value.amountText, "Yen has no decimals, so 12.50 can't stay")
+        vm.onIntent(ExpenseEditorIntent.AmountChanged("4000"))
+        vm.onIntent(ExpenseEditorIntent.CurrencyChanged("THB"))
+        assertEquals("4000", vm.state.value.amountText, "Whole numbers fit any currency")
+        vm.onIntent(ExpenseEditorIntent.Save)
+        assertEquals(ExpenseEditorEffect.Saved(offline = false), vm.effects.first())
+        assertEquals("THB", posted!!.currency)
+        assertEquals(4000_00L, posted!!.amount)
+    }
+
+    @Test
     fun screenShowsPerPersonAmounts() = runComposeUiTest {
         val state = ExpenseEditorState(
             groupId = "g1",

@@ -47,6 +47,7 @@ import com.roomsplits.app.ui.theme.amountTypography
 import com.roomsplits.app.ui.theme.extendedColors
 import com.roomsplits.app.ui.theme.spacing
 import com.roomsplits.shared.model.Group
+import com.roomsplits.shared.money.Money
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -141,7 +142,15 @@ private fun GroupList(state: GroupsState, onOpenGroup: (String) -> Unit) {
             ),
             modifier = Modifier.widthIn(max = MaterialTheme.spacing.maxContentWidth).fillMaxSize(),
         ) {
-            item(key = "summary") { BalanceSummaryCard(state.owedToYou, state.youOwe) }
+            item(key = "summary") {
+                BalanceSummaryCard(
+                    state.owedToYou,
+                    state.youOwe,
+                    state.approxNet?.let {
+                        Money(it, state.homeCurrency)
+                    },
+                )
+            }
             items(state.groups, key = { it.id }) { group ->
                 GroupCard(group, state.groupBalances[group.id].orEmpty(), onClick = { onOpenGroup(group.id) })
             }
@@ -151,24 +160,41 @@ private fun GroupList(state: GroupsState, onOpenGroup: (String) -> Unit) {
 
 /** "Overall, you are owed … / you owe …" across every group. */
 @Composable
-private fun BalanceSummaryCard(owedToYou: Map<String, Long>, youOwe: Map<String, Long>, modifier: Modifier = Modifier) {
+private fun BalanceSummaryCard(
+    owedToYou: Map<String, Long>,
+    youOwe: Map<String, Long>,
+    approx: Money?,
+    modifier: Modifier = Modifier,
+) {
     AppCard(modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(MaterialTheme.spacing.lg),
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.lg),
-        ) {
-            if (owedToYou.isEmpty() && youOwe.isEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xxs)) {
-                    Text("You're all settled up", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Nobody owes anybody anything right now.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        Column {
+            Row(
+                Modifier.padding(MaterialTheme.spacing.lg),
+                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.lg),
+            ) {
+                if (owedToYou.isEmpty() && youOwe.isEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xxs)) {
+                        Text("You're all settled up", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Nobody owes anybody anything right now.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    SummaryColumn("You are owed", owedToYou, MaterialTheme.extendedColors.positive, Modifier.weight(1f))
+                    SummaryColumn("You owe", youOwe, MaterialTheme.extendedColors.negative, Modifier.weight(1f))
                 }
-            } else {
-                SummaryColumn("You are owed", owedToYou, MaterialTheme.extendedColors.positive, Modifier.weight(1f))
-                SummaryColumn("You owe", youOwe, MaterialTheme.extendedColors.negative, Modifier.weight(1f))
+            }
+            approx?.let {
+                ApproxLine(
+                    it,
+                    Modifier.padding(
+                        start = MaterialTheme.spacing.lg,
+                        end = MaterialTheme.spacing.lg,
+                        bottom = MaterialTheme.spacing.md,
+                    ),
+                )
             }
         }
     }

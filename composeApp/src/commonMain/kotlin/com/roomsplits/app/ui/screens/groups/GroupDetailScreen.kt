@@ -411,6 +411,7 @@ private fun GroupBody(
                             state.myMemberId,
                             onSettle,
                             Modifier.padding(bottom = 72.dp),
+                            approxTotal = state.approxTotal,
                         )
 
                         GroupTab.Members -> MemberList(

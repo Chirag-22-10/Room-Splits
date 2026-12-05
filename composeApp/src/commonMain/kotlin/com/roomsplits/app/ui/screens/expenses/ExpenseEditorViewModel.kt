@@ -53,11 +53,12 @@ data class ExpenseEditorState(
     val errors: Map<String, String> = emptyMap(),
     val formError: String? = null,
     val saving: Boolean = false,
+    val chosenCurrency: String? = null,
 ) {
     val isEditing: Boolean get() = editing != null
 
-    /** An edited expense keeps its own currency; a new one uses the group's. */
-    val currency: String get() = editing?.expense?.currency ?: group?.currency ?: "INR"
+    /** Picked in the editor; otherwise an edited expense keeps its own and a new one uses the group's. */
+    val currency: String get() = chosenCurrency ?: editing?.expense?.currency ?: group?.currency ?: "INR"
 
     val decimals: Int get() = Money.decimalsOf(currency)
 
@@ -202,6 +203,8 @@ sealed interface ExpenseEditorIntent {
 
     data class CategoryChanged(val category: ExpenseCategory) : ExpenseEditorIntent
 
+    data class CurrencyChanged(val code: String) : ExpenseEditorIntent
+
     data class AmountChanged(val value: String) : ExpenseEditorIntent
 
     data class DateChanged(val date: LocalDate) : ExpenseEditorIntent
@@ -272,6 +275,20 @@ class ExpenseEditorViewModel(
         }
 
         is ExpenseEditorIntent.CategoryChanged -> setState { copy(category = intent.category, categoryChosen = true) }
+
+        is ExpenseEditorIntent.CurrencyChanged -> setState {
+            // Amounts typed so far keep their digits; anything with too many decimals for the new currency is cleared.
+            val next = copy(chosenCurrency = intent.code)
+            fun fits(text: String) = isAmountInput(text, next.decimals)
+            next.copy(
+                amountText = amountText.takeIf(::fits).orEmpty(),
+                paidTexts = paidTexts.filterValues(::fits),
+                splitTexts = splitTexts.mapValues { (mode, texts) ->
+                    if (mode == SplitMode.EXACT) texts.filterValues(::fits) else texts
+                },
+                errors = errors - "amount" - "payers" - "splits",
+            )
+        }
 
         is ExpenseEditorIntent.AmountChanged -> setState {
             if (isAmountInput(intent.value, decimals)) {
