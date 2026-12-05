@@ -1,5 +1,6 @@
 package com.roomsplits.server.groups
 
+import com.roomsplits.server.activity.recordActivity
 import com.roomsplits.server.db.AppDatabase
 import com.roomsplits.server.db.ExpensePayersTable
 import com.roomsplits.server.db.ExpenseSplitsTable
@@ -17,6 +18,8 @@ import com.roomsplits.server.plugins.ValidationException
 import com.roomsplits.shared.api.AddMemberRequest
 import com.roomsplits.shared.api.CreateGroupRequest
 import com.roomsplits.shared.api.UpdateGroupRequest
+import com.roomsplits.shared.model.ActivityDetails
+import com.roomsplits.shared.model.ActivityType
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
 import com.roomsplits.shared.model.MemberRole
@@ -82,6 +85,13 @@ class GroupService(private val db: AppDatabase, private val clock: Clock) {
                 it[role] = MemberRole.OWNER
                 it[joinedAt] = now
             }
+            recordActivity(
+                groupId,
+                userId,
+                ActivityType.GROUP_CREATED,
+                clock.now(),
+                details = ActivityDetails(description = AuthValidation.normalizeName(request.name)),
+            )
             loadForMember(userId, groupId)
         }
     }
@@ -98,7 +108,15 @@ class GroupService(private val db: AppDatabase, private val clock: Clock) {
                 request.simplifyDebts?.let { value -> it[simplifyDebts] = value }
                 it[updatedAt] = clock.now().toDb()
             }
-            loadForMember(userId, groupId)
+            val updated = loadForMember(userId, groupId)
+            recordActivity(
+                groupId,
+                userId,
+                ActivityType.GROUP_UPDATED,
+                clock.now(),
+                details = ActivityDetails(description = updated.name),
+            )
+            updated
         }
     }
 
@@ -131,17 +149,27 @@ class GroupService(private val db: AppDatabase, private val clock: Clock) {
             if (accountId == null && email != null && group.members.any { it.email == email }) {
                 throw ConflictException("Someone with that email is already in this group.")
             }
+            val memberId = Uuid.random()
+            val memberName = account?.get(UsersTable.name)
+                ?: AuthValidation.normalizeName(request.name ?: email.orEmpty().substringBefore('@'))
             GroupMembersTable.insert {
-                it[id] = Uuid.random()
+                it[id] = memberId
                 it[GroupMembersTable.groupId] = groupId
                 it[GroupMembersTable.userId] = accountId
-                it[name] = account?.get(UsersTable.name)
-                    ?: AuthValidation.normalizeName(request.name ?: email.orEmpty().substringBefore('@'))
+                it[name] = memberName
                 it[GroupMembersTable.email] = email
                 it[role] = MemberRole.MEMBER
                 it[joinedAt] = clock.now().toDb()
             }
             touch(groupId)
+            recordActivity(
+                groupId,
+                userId,
+                ActivityType.MEMBER_ADDED,
+                clock.now(),
+                memberId,
+                ActivityDetails(memberName = memberName),
+            )
             loadForMember(userId, groupId)
         }
     }
@@ -158,6 +186,14 @@ class GroupService(private val db: AppDatabase, private val clock: Clock) {
         }
         GroupMembersTable.update({ GroupMembersTable.id eq memberId }) { it[removedAt] = clock.now().toDb() }
         touch(groupId)
+        recordActivity(
+            groupId,
+            userId,
+            ActivityType.MEMBER_REMOVED,
+            clock.now(),
+            memberId,
+            ActivityDetails(memberName = member.name),
+        )
         loadForMember(userId, groupId)
     }
 
@@ -182,6 +218,14 @@ class GroupService(private val db: AppDatabase, private val clock: Clock) {
             it[role] = MemberRole.MEMBER
         }
         touch(groupId)
+        recordActivity(
+            groupId,
+            userId,
+            ActivityType.MEMBER_LEFT,
+            clock.now(),
+            Uuid.parse(me.id),
+            ActivityDetails(memberName = me.name),
+        )
     }
 
     /** Non-members get 404, not 403, so group ids can't be probed. Shared with services nested in groups. */

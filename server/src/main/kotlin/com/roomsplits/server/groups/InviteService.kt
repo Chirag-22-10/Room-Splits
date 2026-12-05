@@ -1,5 +1,6 @@
 package com.roomsplits.server.groups
 
+import com.roomsplits.server.activity.recordActivity
 import com.roomsplits.server.db.AppDatabase
 import com.roomsplits.server.db.GroupInvitesTable
 import com.roomsplits.server.db.GroupMembersTable
@@ -10,6 +11,8 @@ import com.roomsplits.server.db.toDb
 import com.roomsplits.server.plugins.ResourceNotFoundException
 import com.roomsplits.shared.api.GroupInvite
 import com.roomsplits.shared.api.InvitePreview
+import com.roomsplits.shared.model.ActivityDetails
+import com.roomsplits.shared.model.ActivityType
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.MemberRole
 import com.roomsplits.shared.validation.InviteCodes
@@ -118,6 +121,13 @@ class InviteService(
                     }
                 }
                 GroupsTable.update({ GroupsTable.id eq groupId }) { it[updatedAt] = now }
+                recordActivity(
+                    groupId,
+                    userId,
+                    ActivityType.MEMBER_JOINED,
+                    clock.now(),
+                    details = ActivityDetails(memberName = user[UsersTable.name]),
+                )
             }
             groupId
         }

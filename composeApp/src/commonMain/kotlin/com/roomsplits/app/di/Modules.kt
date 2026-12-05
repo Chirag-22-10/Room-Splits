@@ -3,6 +3,7 @@ package com.roomsplits.app.di
 import com.roomsplits.app.AppViewModel
 import com.roomsplits.app.data.auth.SessionTokens
 import com.roomsplits.app.data.db.DatabaseProvider
+import com.roomsplits.app.data.remote.ActivityApi
 import com.roomsplits.app.data.remote.AuthApi
 import com.roomsplits.app.data.remote.ExpenseApi
 import com.roomsplits.app.data.remote.GroupApi
@@ -11,6 +12,7 @@ import com.roomsplits.app.data.remote.SessionAuth
 import com.roomsplits.app.data.remote.SettlementApi
 import com.roomsplits.app.data.remote.createHttpClient
 import com.roomsplits.app.data.remote.platformHttpEngine
+import com.roomsplits.app.data.repository.ActivityRepository
 import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
@@ -18,6 +20,7 @@ import com.roomsplits.app.data.repository.SettlementRepository
 import com.roomsplits.app.domain.GetGroupBalances
 import com.roomsplits.app.domain.GetOverallBalances
 import com.roomsplits.app.ui.screens.account.AccountViewModel
+import com.roomsplits.app.ui.screens.activity.ActivityViewModel
 import com.roomsplits.app.ui.screens.auth.LoginViewModel
 import com.roomsplits.app.ui.screens.auth.SignupViewModel
 import com.roomsplits.app.ui.screens.expenses.ExpenseDetailViewModel
@@ -50,6 +53,7 @@ val networkModule = module {
     singleOf(::GroupApi)
     singleOf(::ExpenseApi)
     singleOf(::SettlementApi)
+    singleOf(::ActivityApi)
 }
 
 val dataModule = module {
@@ -59,6 +63,7 @@ val dataModule = module {
     singleOf(::GroupRepository)
     single { ExpenseRepository(get(), get()) }
     singleOf(::SettlementRepository)
+    singleOf(::ActivityRepository)
     singleOf(::GetGroupBalances)
     singleOf(::GetOverallBalances)
 }
@@ -67,6 +72,7 @@ val viewModelModule = module {
     viewModelOf(::AppViewModel)
     viewModelOf(::AccountViewModel)
     viewModelOf(::GroupsViewModel)
+    viewModelOf(::ActivityViewModel)
     viewModel { params -> GroupEditorViewModel(params.getOrNull(), get(), get()) }
     viewModel { params -> GroupDetailViewModel(params.get(), get(), get(), get(), get(), get()) }
     // Positional: both parameters are Strings, so lookup by type would mix them up.

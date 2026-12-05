@@ -15,8 +15,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.roomsplits.app.platform.DeepLinks
-import com.roomsplits.app.ui.screens.PlaceholderScreen
 import com.roomsplits.app.ui.screens.account.AccountScreen
+import com.roomsplits.app.ui.screens.activity.ActivityScreen
 import com.roomsplits.app.ui.screens.auth.LoginScreen
 import com.roomsplits.app.ui.screens.auth.SignupScreen
 import com.roomsplits.app.ui.screens.expenses.ExpenseDetailScreen
@@ -95,7 +95,14 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
                     onDone = navController::navigateUp,
                 )
             }
-            composable<ActivityRoute> { PlaceholderScreen(title = "Activity") }
+            composable<ActivityRoute> {
+                ActivityScreen(
+                    onOpenGroup = { navController.navigate(GroupDetailRoute(it)) },
+                    onOpenExpense = { groupId, expenseId ->
+                        navController.navigate(ExpenseDetailRoute(groupId, expenseId))
+                    },
+                )
+            }
             composable<AccountRoute> { AccountScreen() }
             composable<GroupDetailRoute> { entry ->
                 val groupId = entry.toRoute<GroupDetailRoute>().groupId

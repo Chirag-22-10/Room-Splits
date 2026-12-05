@@ -1,5 +1,6 @@
 package com.roomsplits.server
 
+import com.roomsplits.server.activity.ActivityService
 import com.roomsplits.server.auth.AuthService
 import com.roomsplits.server.auth.PasswordHasher
 import com.roomsplits.server.auth.TokenService
@@ -12,6 +13,7 @@ import com.roomsplits.server.groups.InviteService
 import com.roomsplits.server.plugins.configureErrors
 import com.roomsplits.server.plugins.configureHttp
 import com.roomsplits.server.plugins.configureSecurity
+import com.roomsplits.server.routes.activityRoutes
 import com.roomsplits.server.routes.authRoutes
 import com.roomsplits.server.routes.expenseRoutes
 import com.roomsplits.server.routes.groupRoutes
@@ -67,5 +69,6 @@ fun Application.module(config: ServerConfig, clock: Clock = Clock.System) {
         groupRoutes(groups, invites)
         expenseRoutes(expenses)
         settlementRoutes(settlements)
+        activityRoutes(ActivityService(database))
     }
 }

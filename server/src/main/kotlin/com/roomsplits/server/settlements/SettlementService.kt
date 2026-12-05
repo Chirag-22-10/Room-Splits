@@ -1,5 +1,6 @@
 package com.roomsplits.server.settlements
 
+import com.roomsplits.server.activity.recordActivity
 import com.roomsplits.server.db.AppDatabase
 import com.roomsplits.server.db.SettlementsTable
 import com.roomsplits.server.db.fromDb
@@ -9,6 +10,8 @@ import com.roomsplits.server.plugins.ConflictException
 import com.roomsplits.server.plugins.ResourceNotFoundException
 import com.roomsplits.server.plugins.ValidationException
 import com.roomsplits.shared.api.SettlementRequest
+import com.roomsplits.shared.model.ActivityDetails
+import com.roomsplits.shared.model.ActivityType
 import com.roomsplits.shared.model.Settlement
 import com.roomsplits.shared.validation.SettlementValidation
 import kotlinx.datetime.toJavaLocalDate
@@ -61,11 +64,29 @@ class SettlementService(private val db: AppDatabase, private val groups: GroupSe
             it[updatedAt] = now
         }
         groups.touch(groupId)
+        val names = group.members.associate { it.id to it.name }
+        recordActivity(
+            groupId,
+            userId,
+            ActivityType.PAYMENT_ADDED,
+            clock.now(),
+            id,
+            ActivityDetails(
+                amount = request.amount,
+                currency = request.currency.uppercase(),
+                memberName = names[request.fromMemberId],
+                otherMemberName = names[request.toMemberId],
+                description = request.note?.trim()?.takeIf(String::isNotEmpty),
+            ),
+        )
         SettlementsTable.selectAll().where { SettlementsTable.id eq id }.single().toSettlement()
     }
 
     suspend fun delete(userId: Uuid, groupId: Uuid, settlementId: Uuid) = db.query {
-        with(groups) { loadForMember(userId, groupId) }
+        val group = with(groups) { loadForMember(userId, groupId) }
+        val existing = SettlementsTable.selectAll()
+            .where { (SettlementsTable.id eq settlementId) and (SettlementsTable.groupId eq groupId) }
+            .singleOrNull()
         val updated = SettlementsTable.update({
             (SettlementsTable.id eq settlementId) and (SettlementsTable.groupId eq groupId) and
                 SettlementsTable.deletedAt.isNull()
@@ -73,8 +94,23 @@ class SettlementService(private val db: AppDatabase, private val groups: GroupSe
             it[deletedAt] = clock.now().toDb()
             it[updatedAt] = clock.now().toDb()
         }
-        if (updated == 0) throw ResourceNotFoundException("We couldn't find that payment.")
+        if (updated == 0 || existing == null) throw ResourceNotFoundException("We couldn't find that payment.")
         groups.touch(groupId)
+        // Names from the member list where possible; a removed member's name is still in the activity it was added with.
+        val names = group.members.associate { it.id to it.name }
+        recordActivity(
+            groupId,
+            userId,
+            ActivityType.PAYMENT_DELETED,
+            clock.now(),
+            settlementId,
+            ActivityDetails(
+                amount = existing[SettlementsTable.amount],
+                currency = existing[SettlementsTable.currency],
+                memberName = names[existing[SettlementsTable.fromMember].toString()],
+                otherMemberName = names[existing[SettlementsTable.toMember].toString()],
+            ),
+        )
     }
 
     private fun ResultRow.toSettlement() = Settlement(

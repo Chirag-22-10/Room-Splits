@@ -1,5 +1,6 @@
 package com.roomsplits.server.expenses
 
+import com.roomsplits.server.activity.recordActivity
 import com.roomsplits.server.db.AppDatabase
 import com.roomsplits.server.db.ExpensePayersTable
 import com.roomsplits.server.db.ExpenseSplitsTable
@@ -11,6 +12,8 @@ import com.roomsplits.server.plugins.ConflictException
 import com.roomsplits.server.plugins.ResourceNotFoundException
 import com.roomsplits.server.plugins.ValidationException
 import com.roomsplits.shared.api.ExpenseRequest
+import com.roomsplits.shared.model.ActivityDetails
+import com.roomsplits.shared.model.ActivityType
 import com.roomsplits.shared.model.Expense
 import com.roomsplits.shared.model.ExpenseCategory
 import com.roomsplits.shared.model.ExpenseSplit
@@ -84,6 +87,7 @@ class ExpenseService(
         }
         writeParts(expenseId, request.payers, splits)
         groups.touch(groupId)
+        recordActivity(groupId, userId, ActivityType.EXPENSE_ADDED, clock.now(), expenseId, request.activityDetails())
         get(expenseId)
     }
 
@@ -99,18 +103,20 @@ class ExpenseService(
         ExpenseSplitsTable.deleteWhere { ExpenseSplitsTable.expenseId eq expenseId }
         writeParts(expenseId, request.payers, splits)
         groups.touch(groupId)
+        recordActivity(groupId, userId, ActivityType.EXPENSE_UPDATED, clock.now(), expenseId, request.activityDetails())
         get(expenseId)
     }
 
     suspend fun delete(userId: Uuid, groupId: Uuid, expenseId: Uuid) = db.query {
         requireGroup(userId, groupId)
-        findRow(groupId, expenseId)
+        val row = findRow(groupId, expenseId)
         val now = clock.now().toDb()
         ExpensesTable.update({ ExpensesTable.id eq expenseId }) {
             it[deletedAt] = now
             it[updatedAt] = now
         }
         groups.touch(groupId)
+        recordActivity(groupId, userId, ActivityType.EXPENSE_DELETED, clock.now(), expenseId, row.activityDetails())
     }
 
     /** Brings back a deleted expense (undo). Restoring one that isn't deleted is a no-op. */
@@ -132,6 +138,14 @@ class ExpenseService(
                 it[updatedAt] = clock.now().toDb()
             }
             groups.touch(groupId)
+            recordActivity(
+                groupId,
+                userId,
+                ActivityType.EXPENSE_RESTORED,
+                clock.now(),
+                expenseId,
+                row.activityDetails(),
+            )
         }
         get(expenseId)
     }
@@ -185,6 +199,18 @@ class ExpenseService(
         receipts.delete(expenseId)
         return expense
     }
+
+    private fun ExpenseRequest.activityDetails() = ActivityDetails(
+        description = ExpenseValidation.normalizeDescription(description),
+        amount = amount,
+        currency = currency.uppercase(),
+    )
+
+    private fun ResultRow.activityDetails() = ActivityDetails(
+        description = this[ExpensesTable.description],
+        amount = this[ExpensesTable.amount],
+        currency = this[ExpensesTable.currency],
+    )
 
     private fun JdbcTransaction.requireGroup(userId: Uuid, groupId: Uuid): Group =
         with(groups) { loadForMember(userId, groupId) }

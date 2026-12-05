@@ -120,6 +120,17 @@ object SettlementsTable : Table("settlements") {
     override val primaryKey = PrimaryKey(id)
 }
 
+object ActivityTable : Table("activity") {
+    val id = uuid("id")
+    val groupId = uuid("group_id").references(GroupsTable.id)
+    val actorId = uuid("actor_id").references(UsersTable.id)
+    val type = varchar("type", 32)
+    val entityId = uuid("entity_id").nullable()
+    val details = text("details")
+    val createdAt = timestampWithTimeZone("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
 fun Instant.toDb(): OffsetDateTime = OffsetDateTime.ofInstant(toJavaInstant(), ZoneOffset.UTC)
 
 fun OffsetDateTime.fromDb(): Instant = toInstant().toKotlinInstant()
