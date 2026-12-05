@@ -4,11 +4,11 @@ import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.SettlementRepository
-import com.roomsplits.shared.balance.BalanceCalculator
 import com.roomsplits.shared.balance.FriendBalance
 import com.roomsplits.shared.balance.GroupBalances
 import com.roomsplits.shared.balance.GroupLedger
 import com.roomsplits.shared.balance.OverallBalances
+import com.roomsplits.shared.balance.balances
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -18,12 +18,21 @@ import kotlinx.coroutines.flow.flowOn
  * Live balances for one group, from the local cache: updates as soon as an expense or payment is
  * added, edited or deleted, online or not. Unsynced changes count too, so what you see matches the list.
  */
-class GetGroupBalances(private val expenses: ExpenseRepository, private val settlements: SettlementRepository) {
+class GetGroupBalances(
+    private val groups: GroupRepository,
+    private val expenses: ExpenseRepository,
+    private val settlements: SettlementRepository,
+) {
     operator fun invoke(groupId: String): Flow<GroupBalances> = combine(
+        groups.observeGroup(groupId),
         expenses.observeGroupExpenses(groupId),
         settlements.observeGroupSettlements(groupId),
-    ) { localExpenses, payments ->
-        BalanceCalculator.forGroup(localExpenses.map { it.expense }, payments)
+    ) { group, localExpenses, payments ->
+        if (group == null) {
+            GroupBalances.Empty
+        } else {
+            GroupLedger(group, localExpenses.map { it.expense }, payments).balances()
+        }
     }.flowOn(Dispatchers.Default)
 }
 

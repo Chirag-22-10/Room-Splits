@@ -86,7 +86,7 @@ object BalanceCalculator {
         }
     }
 
-    /** Balances for one group; [simplify] lets #38's simplification replace the pairwise debts. */
+    /** Balances for one group. With [simplify] (see [DebtSimplifier]) debts come from the nets instead of pairs. */
     fun forGroup(
         expenses: List<Expense>,
         settlements: List<Settlement>,
@@ -144,7 +144,7 @@ object OverallBalances {
     fun forUser(
         userId: String,
         ledgers: List<GroupLedger>,
-        balancesFor: (GroupLedger) -> GroupBalances = { BalanceCalculator.forGroup(it.expenses, it.settlements) },
+        balancesFor: (GroupLedger) -> GroupBalances = GroupLedger::balances,
     ): List<FriendBalance> {
         data class Entry(val name: String, val byGroup: MutableMap<String, MutableMap<String, Long>>)
         val friends = linkedMapOf<String, Entry>()

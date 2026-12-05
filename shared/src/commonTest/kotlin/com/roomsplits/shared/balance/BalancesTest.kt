@@ -132,12 +132,23 @@ class BalancesTest {
             mapOf("flat" to mapOf("INR" to 5750L), "trip" to mapOf("INR" to -2000L)),
             friends.getValue("uB").byGroup,
         )
-        assertEquals(mapOf("INR" to 10000L), friends.getValue("uC").amounts)
+        // The flat simplifies debts, so C and D pay A directly (no D→C leg).
+        assertEquals(mapOf("INR" to 9250L), friends.getValue("uC").amounts)
+        assertEquals(mapOf("INR" to 2250L), friends.getValue("member:D").amounts)
         assertEquals("D", friends.getValue("member:D").name)
 
         val (owedToYou, youOwe) = OverallBalances.totals(friends.values.toList())
         assertEquals(mapOf("INR" to 15250L), owedToYou)
         assertTrue(youOwe.isEmpty())
+
+        // With simplification off the flat shows pairwise debts; the total is the same either way.
+        val pairwise = OverallBalances.forUser(
+            "uA",
+            listOf(GroupLedger(flatGroup.copy(simplifyDebts = false), flat, paidBack)),
+        ).associateBy { it.key }
+        assertEquals(mapOf("INR" to 10000L), pairwise.getValue("uC").amounts)
+        assertEquals(mapOf("INR" to 1500L), pairwise.getValue("member:D").amounts)
+        assertEquals(mapOf("INR" to 17250L), OverallBalances.totals(pairwise.values.toList()).first)
     }
 
     @Test

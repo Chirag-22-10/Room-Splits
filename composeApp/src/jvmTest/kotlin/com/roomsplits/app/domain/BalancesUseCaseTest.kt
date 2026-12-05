@@ -76,7 +76,7 @@ class BalancesUseCaseTest {
     @Test
     fun groupBalancesUpdateWhenAPaymentIsRecorded() = runTest {
         seed()
-        val balances = GetGroupBalances(expenses, settlements)
+        val balances = GetGroupBalances(groups, expenses, settlements)
         assertEquals(listOf(Debt("m2", "m1", 500, "INR")), balances("g1").first().debts)
 
         settlements.save(
