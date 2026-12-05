@@ -3,6 +3,7 @@ package com.roomsplits.app.ui.screens.groups
 import androidx.lifecycle.viewModelScope
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
+import com.roomsplits.app.data.repository.SettlementRepository
 import com.roomsplits.app.domain.GetOverallBalances
 import com.roomsplits.app.ui.mvi.MviViewModel
 import com.roomsplits.shared.balance.OverallBalances
@@ -38,6 +39,7 @@ sealed interface GroupsEffect {
 class GroupsViewModel(
     private val groups: GroupRepository,
     private val expenses: ExpenseRepository,
+    private val settlements: SettlementRepository,
     overallBalances: GetOverallBalances,
 ) : MviViewModel<GroupsState, GroupsIntent, GroupsEffect>(GroupsState()) {
     init {
@@ -71,7 +73,12 @@ class GroupsViewModel(
             val result = groups.refresh()
             // Balances on this screen need every group's expenses, not just the ones opened so far.
             if (result is AppResult.Success) {
-                coroutineScope { result.value.map { async { expenses.refresh(it.id) } }.awaitAll() }
+                coroutineScope {
+                    result.value.flatMap {
+                        listOf(async { expenses.refresh(it.id) }, async { settlements.refresh(it.id) })
+                    }
+                        .awaitAll()
+                }
             }
             setState { copy(refreshing = false) }
             if (result is AppResult.Failure) {

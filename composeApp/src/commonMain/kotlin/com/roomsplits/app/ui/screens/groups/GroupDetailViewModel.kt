@@ -5,6 +5,7 @@ import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.LocalExpense
+import com.roomsplits.app.data.repository.SettlementRepository
 import com.roomsplits.app.domain.GetGroupBalances
 import com.roomsplits.app.ui.mvi.MviViewModel
 import com.roomsplits.shared.api.GroupInvite
@@ -13,6 +14,7 @@ import com.roomsplits.shared.model.Expense
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
 import com.roomsplits.shared.model.MemberRole
+import com.roomsplits.shared.model.Settlement
 import com.roomsplits.shared.result.AppError
 import com.roomsplits.shared.result.AppResult
 import kotlinx.coroutines.launch
@@ -41,6 +43,9 @@ data class GroupDetailState(
     val groupActionInProgress: Boolean = false,
     val expenses: List<LocalExpense> = emptyList(),
     val balances: GroupBalances = GroupBalances.Empty,
+    val settlements: List<Settlement> = emptyList(),
+    /** A payment waiting for delete confirmation. */
+    val confirmDeleteSettlement: Settlement? = null,
 ) {
     /** The signed-in user's member id in this group. */
     val myMemberId: String? get() = currentUserId?.let { group?.memberFor(it)?.id }
@@ -93,6 +98,12 @@ sealed interface GroupDetailIntent {
 
     data object DismissGroupAction : GroupDetailIntent
 
+    data class AskDeleteSettlement(val settlement: Settlement) : GroupDetailIntent
+
+    data object ConfirmDeleteSettlement : GroupDetailIntent
+
+    data object DismissDeleteSettlement : GroupDetailIntent
+
     /** Undo of a delete made on the expense screen. */
     data class RestoreExpense(val expense: Expense) : GroupDetailIntent
 }
@@ -110,6 +121,7 @@ class GroupDetailViewModel(
     private val expenses: ExpenseRepository,
     auth: AuthRepository,
     groupBalances: GetGroupBalances,
+    private val settlements: SettlementRepository,
 ) : MviViewModel<GroupDetailState, GroupDetailIntent, GroupDetailEffect>(
     GroupDetailState(groupId = groupId, currentUserId = auth.currentUser?.id),
 ) {
@@ -124,6 +136,9 @@ class GroupDetailViewModel(
         }
         viewModelScope.launch {
             groupBalances(groupId).collect { setState { copy(balances = it) } }
+        }
+        viewModelScope.launch {
+            settlements.observeGroupSettlements(groupId).collect { setState { copy(settlements = it) } }
         }
         refresh(userInitiated = false)
     }
@@ -171,8 +186,26 @@ class GroupDetailViewModel(
 
         is GroupDetailIntent.RestoreExpense -> restoreExpense(intent.expense)
 
+        is GroupDetailIntent.AskDeleteSettlement -> setState { copy(confirmDeleteSettlement = intent.settlement) }
+
+        GroupDetailIntent.DismissDeleteSettlement -> setState { copy(confirmDeleteSettlement = null) }
+
+        GroupDetailIntent.ConfirmDeleteSettlement -> deleteSettlement()
+
         GroupDetailIntent.DismissGroupAction ->
             setState { if (groupActionInProgress) this else copy(confirmGroupAction = null) }
+    }
+
+    private fun deleteSettlement() {
+        val settlement = currentState.confirmDeleteSettlement ?: return
+        setState { copy(confirmDeleteSettlement = null) }
+        viewModelScope.launch {
+            val message = when (val result = settlements.delete(settlement)) {
+                is AppResult.Success -> "Payment deleted"
+                is AppResult.Failure -> result.error.message
+            }
+            sendEffect(GroupDetailEffect.ShowMessage(message))
+        }
     }
 
     private fun restoreExpense(expense: Expense) {
@@ -272,7 +305,10 @@ class GroupDetailViewModel(
         viewModelScope.launch {
             val error = (groups.refreshGroup(currentState.groupId) as? AppResult.Failure)?.error
             // Expenses are refreshed after the group so a removed member's cache is already gone.
-            if (error == null) expenses.refresh(currentState.groupId)
+            if (error == null) {
+                expenses.refresh(currentState.groupId)
+                settlements.refresh(currentState.groupId)
+            }
             // One state update, so observers never see "finished" without the outcome.
             setState {
                 when {

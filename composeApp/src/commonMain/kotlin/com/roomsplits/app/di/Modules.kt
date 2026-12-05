@@ -8,6 +8,7 @@ import com.roomsplits.app.data.remote.ExpenseApi
 import com.roomsplits.app.data.remote.GroupApi
 import com.roomsplits.app.data.remote.HealthApi
 import com.roomsplits.app.data.remote.SessionAuth
+import com.roomsplits.app.data.remote.SettlementApi
 import com.roomsplits.app.data.remote.createHttpClient
 import com.roomsplits.app.data.remote.platformHttpEngine
 import com.roomsplits.app.data.repository.AuthRepository
@@ -25,6 +26,7 @@ import com.roomsplits.app.ui.screens.groups.GroupDetailViewModel
 import com.roomsplits.app.ui.screens.groups.GroupEditorViewModel
 import com.roomsplits.app.ui.screens.groups.GroupsViewModel
 import com.roomsplits.app.ui.screens.groups.JoinGroupViewModel
+import com.roomsplits.app.ui.screens.settle.SettleUpViewModel
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
@@ -47,6 +49,7 @@ val networkModule = module {
     singleOf(::AuthApi)
     singleOf(::GroupApi)
     singleOf(::ExpenseApi)
+    singleOf(::SettlementApi)
 }
 
 val dataModule = module {
@@ -65,11 +68,12 @@ val viewModelModule = module {
     viewModelOf(::AccountViewModel)
     viewModelOf(::GroupsViewModel)
     viewModel { params -> GroupEditorViewModel(params.getOrNull(), get(), get()) }
-    viewModel { params -> GroupDetailViewModel(params.get(), get(), get(), get(), get()) }
+    viewModel { params -> GroupDetailViewModel(params.get(), get(), get(), get(), get(), get()) }
     // Positional: both parameters are Strings, so lookup by type would mix them up.
     viewModel { params ->
         ExpenseEditorViewModel(params[0], params.values.getOrNull(1) as String?, get(), get(), get())
     }
+    viewModel { params -> SettleUpViewModel(params[0], params[1], get(), get(), get(), get()) }
     viewModel { params -> ExpenseDetailViewModel(params[0], params[1], get(), get(), get()) }
     viewModel { params -> JoinGroupViewModel(params.getOrNull(), get()) }
     viewModelOf(::LoginViewModel)

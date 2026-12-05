@@ -1,6 +1,8 @@
 package com.roomsplits.app.ui.screens.expenses
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,12 +12,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -34,24 +38,130 @@ import com.roomsplits.app.ui.theme.extendedColors
 import com.roomsplits.app.ui.theme.spacing
 import com.roomsplits.shared.model.Expense
 import com.roomsplits.shared.model.Group
+import com.roomsplits.shared.model.Settlement
 import com.roomsplits.shared.money.Money
 import com.roomsplits.shared.money.MoneyFormat
+import kotlinx.datetime.LocalDate
+import kotlin.time.Instant
 
-/** A group's expenses, newest first, under month headings. */
+/** A group's expenses and payments, newest first, under month headings. */
 @Composable
 fun ExpenseList(
     expenses: List<LocalExpense>,
     group: Group,
     myMemberId: String?,
     modifier: Modifier = Modifier,
+    settlements: List<Settlement> = emptyList(),
     onOpen: ((LocalExpense) -> Unit)? = null,
+    onOpenSettlement: ((Settlement) -> Unit)? = null,
 ) {
+    val entries = expenses.map { ListEntry.Bill(it) } + settlements.map { ListEntry.Paid(it) }
+    val sorted = entries.sortedWith(compareByDescending<ListEntry> { it.date }.thenByDescending { it.updatedAt })
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-        expenses.groupBy { it.expense.date.monthYear() }.forEach { (month, items) ->
+        sorted.groupBy { it.date.monthYear() }.forEach { (month, items) ->
             SectionHeader(month, Modifier.padding(top = MaterialTheme.spacing.sm))
-            items.forEach { local ->
-                ExpenseRow(local, group, myMemberId, onClick = onOpen?.let { { it(local) } })
+            items.forEach { entry ->
+                when (entry) {
+                    is ListEntry.Bill -> ExpenseRow(
+                        entry.local,
+                        group,
+                        myMemberId,
+                        onClick = onOpen?.let {
+                            { it(entry.local) }
+                        },
+                    )
+
+                    is ListEntry.Paid -> PaymentRow(
+                        entry.settlement,
+                        group,
+                        myMemberId,
+                        onClick = onOpenSettlement?.let { { it(entry.settlement) } },
+                    )
+                }
             }
+        }
+    }
+}
+
+private sealed interface ListEntry {
+    val date: LocalDate
+    val updatedAt: Instant
+
+    data class Bill(val local: LocalExpense) : ListEntry {
+        override val date get() = local.expense.date
+        override val updatedAt get() = local.expense.updatedAt
+    }
+
+    data class Paid(val settlement: Settlement) : ListEntry {
+        override val date get() = settlement.date
+        override val updatedAt get() = settlement.updatedAt
+    }
+}
+
+/** "Rahul paid you ₹500.00": a payment, drawn quieter than an expense. */
+@Composable
+private fun PaymentRow(settlement: Settlement, group: Group, myMemberId: String?, onClick: (() -> Unit)?) {
+    val from = group.displayName(settlement.fromMemberId, myMemberId)
+    val to = if (settlement.toMemberId == myMemberId) "you" else group.displayName(settlement.toMemberId, myMemberId)
+    val amount = MoneyFormat.display(Money(settlement.amount, settlement.currency))
+    val details = listOfNotNull(settlement.method, settlement.note).joinToString(" · ")
+    AppCard(Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
+            modifier = Modifier
+                .padding(horizontal = MaterialTheme.spacing.lg, vertical = MaterialTheme.spacing.md)
+                .clearAndSetSemantics {
+                    contentDescription =
+                        listOf("Payment", "$from paid $to $amount", details).filter {
+                            it.isNotEmpty()
+                        }.joinToString(", ")
+                },
+        ) {
+            Column(Modifier.width(36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    settlement.date.shortMonth(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(settlement.date.day.toString(), style = MaterialTheme.typography.titleMedium)
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.extendedColors.positiveContainer),
+            ) {
+                Icon(
+                    Icons.Outlined.Payments,
+                    contentDescription = null,
+                    tint = MaterialTheme.extendedColors.onPositiveContainer,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xxs)) {
+                Text(
+                    "$from paid $to",
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (details.isNotEmpty()) {
+                    Text(
+                        details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Text(
+                amount,
+                style = MaterialTheme.amountTypography.small,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

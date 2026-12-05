@@ -25,6 +25,8 @@ import com.roomsplits.app.ui.screens.groups.GroupDetailScreen
 import com.roomsplits.app.ui.screens.groups.GroupEditorScreen
 import com.roomsplits.app.ui.screens.groups.GroupsScreen
 import com.roomsplits.app.ui.screens.groups.JoinGroupScreen
+import com.roomsplits.app.ui.screens.settle.SettleUpPrefill
+import com.roomsplits.app.ui.screens.settle.SettleUpScreen
 import com.roomsplits.shared.api.AppJson
 import com.roomsplits.shared.model.Expense
 
@@ -112,7 +114,10 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
                     onConsumeDeletedExpense = { entry.savedStateHandle[DELETED_EXPENSE_KEY] = null },
                     onOpenExpense = { navController.navigate(ExpenseDetailRoute(groupId, it)) },
                     onSettle = { debt ->
-                        navController.navigate(SettleUpRoute(groupId, debt.from, debt.to, debt.amount, debt.currency))
+                        navController.navigate(
+                            debt?.let { SettleUpRoute(groupId, it.from, it.to, it.amount, it.currency) }
+                                ?: SettleUpRoute(groupId),
+                        )
                     },
                 )
             }
@@ -125,8 +130,16 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
                     },
                 )
             }
-            composable<SettleUpRoute> {
-                PlaceholderScreen(title = "Settle up", onBack = navController::navigateUp)
+            composable<SettleUpRoute> { entry ->
+                val route = entry.toRoute<SettleUpRoute>()
+                SettleUpScreen(
+                    groupId = route.groupId,
+                    prefill = SettleUpPrefill(route.fromMemberId, route.toMemberId, route.amount, route.currency),
+                    onClose = { message ->
+                        message?.let { navController.previousBackStackEntry?.savedStateHandle?.set(MESSAGE_KEY, it) }
+                        navController.navigateUp()
+                    },
+                )
             }
             composable<ExpenseDetailRoute> { entry ->
                 val route = entry.toRoute<ExpenseDetailRoute>()

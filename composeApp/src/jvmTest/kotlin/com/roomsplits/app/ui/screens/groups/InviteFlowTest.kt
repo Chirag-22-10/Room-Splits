@@ -23,6 +23,7 @@ import com.roomsplits.shared.api.InvitePreview
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.GroupType
 import com.roomsplits.shared.model.Member
+import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
@@ -63,6 +64,7 @@ class InviteFlowTest {
     private val calls = mutableListOf<String>()
     private lateinit var db: DatabaseProvider
     private lateinit var expenses: ExpenseRepository
+    private lateinit var http: HttpClient
 
     private fun repos(): Pair<GroupRepository, AuthRepository> {
         val engine = MockEngine { request ->
@@ -102,7 +104,7 @@ class InviteFlowTest {
                 else -> respond(AppJson.encodeToString(Group.serializer(), group), HttpStatusCode.OK, json)
             }
         }
-        val http = createHttpClient(engine, AppConfig("https://api.test", false))
+        http = createHttpClient(engine, AppConfig("https://api.test", false))
         db = DatabaseProvider(JvmSqlDriverFactory(null))
         expenses = ExpenseRepository(ExpenseApi(http), db)
         return GroupRepository(GroupApi(http), db) to
@@ -148,7 +150,7 @@ class InviteFlowTest {
     @Test
     fun groupDetailLoadsAnInviteForTheDialog() = runTest {
         val (groups, auth) = repos()
-        val vm = groupDetailViewModel("g1", groups, expenses, auth, db)
+        val vm = groupDetailViewModel("g1", groups, expenses, auth, db, http)
         vm.state.first { it.group != null && !it.refreshing }
         vm.onIntent(GroupDetailIntent.OpenInvite)
         assertEquals("K7QF2M9X", vm.state.first { it.invite?.invite != null }.invite!!.invite!!.code)

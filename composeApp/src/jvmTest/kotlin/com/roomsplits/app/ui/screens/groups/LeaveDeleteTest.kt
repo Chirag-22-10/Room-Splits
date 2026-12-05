@@ -93,6 +93,7 @@ class LeaveDeleteTest {
                 ExpenseRepository(ExpenseApi(http), db),
                 AuthRepository(AuthApi(http), SessionTokens(InMemoryTokenStorage()), db),
                 db,
+                http,
             )
         vm.state.first { it.group != null && !it.refreshing }
         return vm to groups

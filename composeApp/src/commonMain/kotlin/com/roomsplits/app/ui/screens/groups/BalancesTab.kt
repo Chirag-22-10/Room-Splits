@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Handshake
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,12 +17,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.Avatar
 import com.roomsplits.app.ui.components.EmptyState
+import com.roomsplits.app.ui.components.SecondaryButton
 import com.roomsplits.app.ui.components.SectionHeader
 import com.roomsplits.app.ui.format.Standing
 import com.roomsplits.app.ui.format.formatAmounts
@@ -42,7 +45,7 @@ fun BalancesTab(
     group: Group,
     balances: GroupBalances,
     myMemberId: String?,
-    onSettle: (Debt) -> Unit,
+    onSettle: (Debt?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (balances.isSettled) {
@@ -55,7 +58,7 @@ fun BalancesTab(
         return
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md)) {
-        myMemberId?.let { MyPosition(balances.netsFor(it)) }
+        myMemberId?.let { MyPosition(balances.netsFor(it), onSettleUp = { onSettle(null) }) }
 
         SectionHeader("Suggested payments")
         Text(
@@ -88,8 +91,9 @@ fun BalancesTab(
 }
 
 @Composable
-private fun MyPosition(nets: Map<String, Long>) {
+private fun MyPosition(nets: Map<String, Long>, onSettleUp: () -> Unit) {
     val standing = standingOf(nets)
+    val color = standing.color()
     AppCard(Modifier.fillMaxWidth()) {
         Column(
             Modifier.padding(MaterialTheme.spacing.lg),
@@ -105,20 +109,24 @@ private fun MyPosition(nets: Map<String, Long>) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (standing != Standing.Settled) {
-                Text(
-                    formatAmounts(nets),
-                    style = MaterialTheme.amountTypography.large,
-                    color = if (standing ==
-                        Standing.Owed
-                    ) {
-                        MaterialTheme.extendedColors.positive
-                    } else {
-                        MaterialTheme.extendedColors.negative
-                    },
+                Text(formatAmounts(nets), style = MaterialTheme.amountTypography.large, color = color)
+                SecondaryButton(
+                    "Settle up",
+                    onClick = onSettleUp,
+                    leadingIcon = Icons.Outlined.Payments,
+                    modifier = Modifier.padding(top = MaterialTheme.spacing.sm),
                 )
             }
         }
     }
+}
+
+/** Green when owed, red when owing, neutral when square. */
+@Composable
+private fun Standing.color(): Color = when (this) {
+    Standing.Owed -> MaterialTheme.extendedColors.positive
+    Standing.Owes -> MaterialTheme.extendedColors.negative
+    Standing.Settled -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 @Composable
@@ -186,13 +194,7 @@ private fun MemberBalanceRow(group: Group, memberId: String, nets: Map<String, L
                 Text(
                     formatAmounts(nets),
                     style = MaterialTheme.amountTypography.small,
-                    color = if (standing ==
-                        Standing.Owed
-                    ) {
-                        MaterialTheme.extendedColors.positive
-                    } else {
-                        MaterialTheme.extendedColors.negative
-                    },
+                    color = standing.color(),
                 )
             }
         }

@@ -96,6 +96,7 @@ class GroupsTest {
                 ExpenseRepository(ExpenseApi(http), db),
                 AuthRepository(AuthApi(http), SessionTokens(InMemoryTokenStorage()), db),
                 db,
+                http,
             )
             assertEquals(GroupsEffect.ShowMessage("You're offline. Showing your saved groups."), vm.effects.first())
         } finally {

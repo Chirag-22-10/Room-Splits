@@ -82,6 +82,7 @@ class GroupDetailTest {
             ExpenseRepository(ExpenseApi(http), db),
             auth,
             db,
+            http,
         )
     }
 

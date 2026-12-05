@@ -8,6 +8,7 @@ import com.roomsplits.app.data.remote.AppConfig
 import com.roomsplits.app.data.remote.AuthApi
 import com.roomsplits.app.data.remote.ExpenseApi
 import com.roomsplits.app.data.remote.GroupApi
+import com.roomsplits.app.data.remote.SettlementApi
 import com.roomsplits.app.data.remote.createHttpClient
 import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
@@ -58,7 +59,7 @@ class BalancesUseCaseTest {
         )
     private val groups = GroupRepository(GroupApi(http), db)
     private val expenses = ExpenseRepository(ExpenseApi(http), db)
-    private val settlements = SettlementRepository(db)
+    private val settlements = SettlementRepository(SettlementApi(http), db)
 
     private suspend fun seed() {
         val queries = db.get()

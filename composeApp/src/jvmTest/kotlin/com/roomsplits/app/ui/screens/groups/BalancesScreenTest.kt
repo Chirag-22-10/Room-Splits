@@ -156,7 +156,14 @@ class BalancesScreenTest {
         auth.updateUser(User("u2", "Rahul", "rahul@example.com", "INR", t))
         auth.restore()
 
-        val vm = groupsViewModel(GroupRepository(GroupApi(http), db), ExpenseRepository(ExpenseApi(http), db), auth, db)
+        val vm =
+            groupsViewModel(
+                GroupRepository(GroupApi(http), db),
+                ExpenseRepository(ExpenseApi(http), db),
+                auth,
+                db,
+                http,
+            )
         val state = vm.state.first { it.groupBalances.isNotEmpty() }
         assertEquals(mapOf("INR" to -30000L), state.youOwe)
         assertEquals(emptyMap(), state.owedToYou)

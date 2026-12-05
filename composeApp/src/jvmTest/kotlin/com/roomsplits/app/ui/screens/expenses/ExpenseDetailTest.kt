@@ -202,7 +202,7 @@ class ExpenseDetailTest {
         assertNull(f.expenses.get("e1"))
 
         // The group screen's undo brings it back.
-        val groupVm = groupDetailViewModel("g1", f.groups, f.expenses, f.auth, f.db)
+        val groupVm = groupDetailViewModel("g1", f.groups, f.expenses, f.auth, f.db, f.http)
         groupVm.onIntent(GroupDetailIntent.RestoreExpense(rent))
         // The undo shows it straight away as "saving"; wait for the server to confirm it.
         val restored = groupVm.state.first { state -> state.expenses.any { it.sync == SyncState.SYNCED } }

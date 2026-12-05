@@ -72,6 +72,7 @@ import com.roomsplits.app.ui.components.ErrorBanner
 import com.roomsplits.app.ui.components.GroupTile
 import com.roomsplits.app.ui.components.Pill
 import com.roomsplits.app.ui.components.SecondaryButton
+import com.roomsplits.app.ui.format.monthName
 import com.roomsplits.app.ui.mvi.CollectEffects
 import com.roomsplits.app.ui.screens.expenses.ExpenseList
 import com.roomsplits.app.ui.theme.spacing
@@ -80,6 +81,8 @@ import com.roomsplits.shared.model.Expense
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
 import com.roomsplits.shared.model.MemberRole
+import com.roomsplits.shared.money.Money
+import com.roomsplits.shared.money.MoneyFormat
 import com.roomsplits.shared.validation.InviteCodes
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
@@ -97,7 +100,7 @@ fun GroupDetailScreen(
     deletedExpense: Expense? = null,
     onConsumeDeletedExpense: () -> Unit = {},
     onOpenExpense: (String) -> Unit = {},
-    onSettle: (Debt) -> Unit = {},
+    onSettle: (Debt?) -> Unit = {},
     viewModel: GroupDetailViewModel = koinViewModel(key = "group-$groupId") { parametersOf(groupId) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -150,7 +153,7 @@ fun GroupDetailContent(
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
     onOpenExpense: (String) -> Unit = {},
-    onSettle: (Debt) -> Unit = {},
+    onSettle: (Debt?) -> Unit = {},
 ) {
     val group = state.group
     Scaffold(
@@ -249,6 +252,29 @@ fun GroupDetailContent(
             onDismiss = { onIntent(GroupDetailIntent.DismissInvite) },
         )
     }
+    state.confirmDeleteSettlement?.let { payment ->
+        val from = group?.members?.firstOrNull { it.id == payment.fromMemberId }?.name ?: "Someone"
+        val to = group?.members?.firstOrNull { it.id == payment.toMemberId }?.name ?: "someone"
+        AlertDialog(
+            onDismissRequest = { onIntent(GroupDetailIntent.DismissDeleteSettlement) },
+            title = { Text("Delete this payment?") },
+            text = {
+                Text(
+                    "$from paid $to ${MoneyFormat.display(Money(payment.amount, payment.currency))} on " +
+                        "${payment.date.day} ${payment.date.monthName()}. Deleting it puts the debt back on the balances.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { onIntent(GroupDetailIntent.ConfirmDeleteSettlement) },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { onIntent(GroupDetailIntent.DismissDeleteSettlement) }) { Text("Cancel") }
+            },
+        )
+    }
     state.confirmRemove?.let { member ->
         AlertDialog(
             onDismissRequest = { onIntent(GroupDetailIntent.DismissRemoveMember) },
@@ -326,7 +352,7 @@ private fun GroupBody(
     state: GroupDetailState,
     onIntent: (GroupDetailIntent) -> Unit,
     onOpenExpense: (String) -> Unit,
-    onSettle: (Debt) -> Unit,
+    onSettle: (Debt?) -> Unit,
 ) {
     PullToRefreshBox(
         isRefreshing = state.refreshing,
@@ -358,7 +384,7 @@ private fun GroupBody(
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     when (state.tab) {
-                        GroupTab.Expenses -> if (state.expenses.isEmpty()) {
+                        GroupTab.Expenses -> if (state.expenses.isEmpty() && state.settlements.isEmpty()) {
                             EmptyState(
                                 icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                                 title = "No expenses yet",
@@ -371,7 +397,9 @@ private fun GroupBody(
                                 group,
                                 state.myMemberId,
                                 Modifier.padding(bottom = 72.dp),
+                                settlements = state.settlements,
                                 onOpen = { onOpenExpense(it.expense.id) },
+                                onOpenSettlement = { onIntent(GroupDetailIntent.AskDeleteSettlement(it)) },
                             )
                         }
 
