@@ -268,6 +268,66 @@ class ExpenseEditorTest {
     }
 
     @Test
+    fun severalPeopleCanPay() = runTest {
+        val (vm, expenses) = setup()
+        vm.onIntent(ExpenseEditorIntent.DescriptionChanged("Dinner"))
+        vm.onIntent(ExpenseEditorIntent.AmountChanged("900"))
+        vm.onIntent(ExpenseEditorIntent.MultiplePayersChanged(true))
+        // Starts with the single payer covering it all, so it adds up straight away.
+        assertEquals(listOf(Payment("m1", 90000)), vm.state.value.payers)
+        assertEquals("Payments add up to ₹900.00", vm.state.value.payerProgress?.text)
+
+        vm.onIntent(ExpenseEditorIntent.PaidAmountChanged("m1", "600"))
+        assertEquals(
+            SplitProgress("₹300.00 still to cover", SplitProgress.Status.Incomplete),
+            vm.state.value.payerProgress,
+        )
+        vm.onIntent(ExpenseEditorIntent.Save)
+        assertEquals(
+            "₹300.00 of the total still needs a payer.",
+            vm.state.first { !it.saving && "payers" in it.errors }.errors["payers"],
+        )
+        assertTrue(posted == null)
+
+        vm.onIntent(ExpenseEditorIntent.PaidAmountChanged("m2", "300"))
+        vm.onIntent(ExpenseEditorIntent.Save)
+        assertEquals(ExpenseEditorEffect.Saved(offline = false), vm.effects.first())
+        assertEquals(listOf(Payment("m1", 60000), Payment("m2", 30000)), posted!!.payers)
+        val saved = expenses.observeGroupExpenses("g1").first().single().expense
+        assertEquals(listOf(-30000L, 0L, 30000L), listOf("m1", "m2", "m3").map(saved::netFor))
+    }
+
+    @Test
+    fun pickingOnePayerAgainLeavesMultipleMode() = runTest {
+        val (vm) = setup()
+        vm.onIntent(ExpenseEditorIntent.AmountChanged("50"))
+        vm.onIntent(ExpenseEditorIntent.MultiplePayersChanged(true))
+        vm.onIntent(ExpenseEditorIntent.PaidByChanged("m3"))
+        assertFalse(vm.state.value.multiplePayers)
+        assertEquals(listOf(Payment("m3", 5000)), vm.state.value.payers)
+    }
+
+    @Test
+    fun payersCardShowsWhatIsLeftToCover() = runComposeUiTest {
+        val state = ExpenseEditorState(
+            groupId = "g1",
+            group = group,
+            currentMemberId = "m1",
+            amountText = "100",
+            date = LocalDate(2026, 12, 5),
+            paidBy = "m1",
+            participants = setOf("m1", "m2", "m3"),
+            multiplePayers = true,
+            paidTexts = mapOf("m1" to "70"),
+        )
+        setContent { RoomSplitsTheme { ExpenseEditorContent(state, {}, {}) } }
+        onNodeWithText("Multiple people").assertExists()
+        onNodeWithText("Who paid").assertExists()
+        onNodeWithContentDescription("Amount Rahul paid").assertExists()
+        onNodeWithText("₹30.00 still to cover").assertExists()
+    }
+
+    @Test
     fun screenShowsPerPersonAmounts() = runComposeUiTest {
         val state = ExpenseEditorState(
             groupId = "g1",

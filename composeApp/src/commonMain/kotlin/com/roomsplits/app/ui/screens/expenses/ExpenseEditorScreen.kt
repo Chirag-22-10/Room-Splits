@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -28,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -155,6 +157,7 @@ fun ExpenseEditorContent(
                         PayerPicker(group, state, onIntent, Modifier.weight(1f))
                         DateField(state, onIntent, Modifier.weight(1f))
                     }
+                    if (state.multiplePayers) PayersCard(group, state, onIntent)
                     SplitCard(group, state, onIntent)
                     PrimaryButton(
                         text = "Save expense",
@@ -204,12 +207,17 @@ private fun PayerPicker(
         expanded = it && !state.saving
     }, modifier = modifier) {
         OutlinedTextField(
-            value = payer?.let { group.displayName(it.id, state.currentMemberId) }.orEmpty(),
+            value = if (state.multiplePayers) {
+                "Multiple people"
+            } else {
+                payer?.let { group.displayName(it.id, state.currentMemberId) }.orEmpty()
+            },
             onValueChange = {},
             readOnly = true,
             label = { Text("Paid by") },
             isError = state.errors["payers"] != null,
-            supportingText = state.errors["payers"]?.let { { Text(it) } },
+            // With several payers the error shows in the payers card instead.
+            supportingText = state.errors["payers"]?.takeIf { !state.multiplePayers }?.let { { Text(it) } },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             singleLine = true,
             shape = MaterialTheme.shapes.medium,
@@ -226,8 +234,84 @@ private fun PayerPicker(
                     },
                 )
             }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("Multiple people") },
+                leadingIcon = { Icon(Icons.Outlined.Groups, contentDescription = null) },
+                onClick = {
+                    onIntent(ExpenseEditorIntent.MultiplePayersChanged(true))
+                    expanded = false
+                },
+            )
         }
     }
+}
+
+@Composable
+private fun PayersCard(group: Group, state: ExpenseEditorState, onIntent: (ExpenseEditorIntent) -> Unit) {
+    AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = MaterialTheme.spacing.sm)) {
+            SectionHeader(
+                "Who paid",
+                Modifier.padding(horizontal = MaterialTheme.spacing.lg),
+                action = {
+                    TextButton(
+                        onClick = { onIntent(ExpenseEditorIntent.MultiplePayersChanged(false)) },
+                        enabled = !state.saving,
+                    ) { Text("One person paid") }
+                },
+            )
+            group.members.forEach { member ->
+                val name = group.displayName(member.id, state.currentMemberId)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = MaterialTheme.spacing.lg, vertical = MaterialTheme.spacing.xs),
+                ) {
+                    MemberLabel(group, member.id, state, Modifier.weight(1f))
+                    OutlinedTextField(
+                        value = state.paidTexts[member.id].orEmpty(),
+                        onValueChange = { onIntent(ExpenseEditorIntent.PaidAmountChanged(member.id, it)) },
+                        placeholder = { Text("0") },
+                        prefix = { Text(MoneyFormat.symbolOf(state.currency)) },
+                        singleLine = true,
+                        enabled = !state.saving,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = if (state.decimals == 0) KeyboardType.Number else KeyboardType.Decimal,
+                            imeAction = ImeAction.Next,
+                        ),
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier
+                            .width(132.dp)
+                            .semantics { contentDescription = "Amount $name paid" },
+                    )
+                }
+            }
+            StatusLine(state.errors["payers"], state.payerProgress)
+        }
+    }
+}
+
+/** A field error if there is one, otherwise the live progress, coloured by how it's going. */
+@Composable
+private fun StatusLine(error: String?, progress: SplitProgress?) {
+    if (error == null && progress == null) return
+    val color = when {
+        error != null || progress?.status == SplitProgress.Status.Over -> MaterialTheme.colorScheme.error
+        progress?.status == SplitProgress.Status.Complete -> MaterialTheme.extendedColors.positive
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Text(
+        error ?: progress?.text.orEmpty(),
+        color = color,
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier
+            .padding(horizontal = MaterialTheme.spacing.lg, vertical = MaterialTheme.spacing.sm)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -323,23 +407,7 @@ private fun SplitCard(group: Group, state: ExpenseEditorState, onIntent: (Expens
                     ValueRow(group, member.id, state, onIntent)
                 }
             }
-            val error = state.errors["splits"]
-            val progress = state.splitProgress
-            if (error != null || progress != null) {
-                val color = when {
-                    error != null || progress?.status == SplitProgress.Status.Over -> MaterialTheme.colorScheme.error
-                    progress?.status == SplitProgress.Status.Complete -> MaterialTheme.extendedColors.positive
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Text(
-                    error ?: progress!!.text,
-                    color = color,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier
-                        .padding(horizontal = MaterialTheme.spacing.lg, vertical = MaterialTheme.spacing.sm)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
+            StatusLine(state.errors["splits"], state.splitProgress)
         }
     }
 }

@@ -31,7 +31,11 @@ data class ExpenseEditorState(
     val description: String = "",
     val amountText: String = "",
     val date: LocalDate,
+    /** The single payer. Ignored while [multiplePayers] is on. */
     val paidBy: String? = null,
+    /** Several people paid; [paidTexts] says how much each. */
+    val multiplePayers: Boolean = false,
+    val paidTexts: Map<String, String> = emptyMap(),
     /** Member ids taking part in an equal split. */
     val participants: Set<String> = emptySet(),
     val splitMode: SplitMode = SplitMode.EQUAL,
@@ -137,6 +141,31 @@ data class ExpenseEditorState(
             }
         }
 
+    /** Who paid how much, in minor units. */
+    val payers: List<Payment>
+        get() = if (multiplePayers) {
+            group?.members.orEmpty().mapNotNull { member ->
+                val paid = MoneyFormat.parse(paidTexts[member.id].orEmpty(), decimals) ?: return@mapNotNull null
+                if (paid > 0) Payment(member.id, paid) else null
+            }
+        } else {
+            listOfNotNull(paidBy?.let { Payment(it, amount ?: 0) })
+        }
+
+    /** With several payers: how much of the total is still to be covered. */
+    val payerProgress: SplitProgress?
+        get() {
+            if (!multiplePayers) return null
+            val total = amount?.takeIf { it > 0 } ?: return null
+            val left = total - payers.sumOf { it.amount }
+            fun money(minor: Long) = MoneyFormat.display(Money(minor, currency))
+            return when {
+                left == 0L -> SplitProgress("Payments add up to ${money(total)}", SplitProgress.Status.Complete)
+                left > 0 -> SplitProgress("${money(left)} still to cover", SplitProgress.Status.Incomplete)
+                else -> SplitProgress("${money(-left)} more than the total", SplitProgress.Status.Over)
+            }
+        }
+
     fun toRequest(): ExpenseRequest {
         val total = amount ?: 0
         return ExpenseRequest(
@@ -146,7 +175,7 @@ data class ExpenseEditorState(
             currency = currency,
             date = date,
             splitMode = splitMode,
-            payers = listOfNotNull(paidBy?.let { Payment(it, total) }),
+            payers = payers,
             splits = splitInputs,
         )
     }
@@ -164,6 +193,11 @@ sealed interface ExpenseEditorIntent {
     data class DateChanged(val date: LocalDate) : ExpenseEditorIntent
 
     data class PaidByChanged(val memberId: String) : ExpenseEditorIntent
+
+    /** Switches between one payer and several. */
+    data class MultiplePayersChanged(val enabled: Boolean) : ExpenseEditorIntent
+
+    data class PaidAmountChanged(val memberId: String, val value: String) : ExpenseEditorIntent
 
     data class ParticipantToggled(val memberId: String) : ExpenseEditorIntent
 
@@ -222,7 +256,27 @@ class ExpenseEditorViewModel(
 
         is ExpenseEditorIntent.DateChanged -> setState { copy(date = intent.date) }
 
-        is ExpenseEditorIntent.PaidByChanged -> setState { copy(paidBy = intent.memberId, errors = errors - "payers") }
+        is ExpenseEditorIntent.PaidByChanged -> setState {
+            copy(paidBy = intent.memberId, multiplePayers = false, errors = errors - "payers")
+        }
+
+        is ExpenseEditorIntent.MultiplePayersChanged -> setState {
+            // Start from the single payer covering everything, so the numbers add up until edited.
+            val start = if (intent.enabled && paidTexts.isEmpty()) {
+                listOfNotNull(paidBy?.let { it to amountText }).toMap()
+            } else {
+                paidTexts
+            }
+            copy(multiplePayers = intent.enabled, paidTexts = start, errors = errors - "payers")
+        }
+
+        is ExpenseEditorIntent.PaidAmountChanged -> setState {
+            if (isAmountInput(intent.value, decimals)) {
+                copy(paidTexts = paidTexts + (intent.memberId to intent.value), errors = errors - "payers")
+            } else {
+                this
+            }
+        }
 
         is ExpenseEditorIntent.ParticipantToggled -> setState {
             val next = if (intent.memberId in
