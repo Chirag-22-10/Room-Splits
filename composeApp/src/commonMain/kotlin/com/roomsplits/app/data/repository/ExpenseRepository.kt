@@ -65,6 +65,15 @@ class ExpenseRepository(
         )
     }
 
+    fun observeAllExpenses(): Flow<List<LocalExpense>> = flow {
+        val queries = database.get().expenseQueries
+        emitAll(
+            queries.selectAll().asFlow().mapToList(Dispatchers.Default).map { rows ->
+                rows.mapNotNull { decode(it.json, it.sync_state) }
+            },
+        )
+    }
+
     fun observeExpense(id: String): Flow<LocalExpense?> = flow {
         val queries = database.get().expenseQueries
         emitAll(

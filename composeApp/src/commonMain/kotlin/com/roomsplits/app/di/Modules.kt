@@ -13,6 +13,9 @@ import com.roomsplits.app.data.remote.platformHttpEngine
 import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
+import com.roomsplits.app.data.repository.SettlementRepository
+import com.roomsplits.app.domain.GetGroupBalances
+import com.roomsplits.app.domain.GetOverallBalances
 import com.roomsplits.app.ui.screens.account.AccountViewModel
 import com.roomsplits.app.ui.screens.auth.LoginViewModel
 import com.roomsplits.app.ui.screens.auth.SignupViewModel
@@ -52,6 +55,9 @@ val dataModule = module {
     singleOf(::AuthRepository)
     singleOf(::GroupRepository)
     single { ExpenseRepository(get(), get()) }
+    singleOf(::SettlementRepository)
+    singleOf(::GetGroupBalances)
+    singleOf(::GetOverallBalances)
 }
 
 val viewModelModule = module {
