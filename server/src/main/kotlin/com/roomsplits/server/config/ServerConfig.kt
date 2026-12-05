@@ -26,7 +26,11 @@ data class ServerConfig(
     val corsHosts: List<String>,
     val jwt: JwtConfig,
     val authRequestsPerMinute: Int = 20,
+    /** Where the Web app lives; invite links point here (`<appBaseUrl>/join/CODE`). */
+    val appBaseUrl: String = "http://localhost:3000",
     val bcryptCost: Int = 12,
+    /** Where receipt images are stored. */
+    val receiptsDir: String = "data/receipts",
 ) {
     companion object {
         fun fromEnv(env: Map<String, String> = System.getenv()): ServerConfig = ServerConfig(
@@ -44,6 +48,8 @@ data class ServerConfig(
                 JwtConfig(secret)
             } ?: JwtConfig(secret = randomSecret(), generated = true),
             authRequestsPerMinute = env["AUTH_REQUESTS_PER_MINUTE"]?.toInt() ?: 20,
+            appBaseUrl = (env["APP_BASE_URL"] ?: "http://localhost:3000").trimEnd('/'),
+            receiptsDir = env["RECEIPTS_DIR"] ?: "data/receipts",
         )
 
         fun randomSecret(): String = ByteArray(48).also(SecureRandom()::nextBytes)
