@@ -12,6 +12,8 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
+import io.ktor.client.statement.readRawBytes
+import io.ktor.http.isSuccess
 
 class GroupApi(private val http: HttpClient) {
     suspend fun list(): AppResult<List<Group>> = apiCall { http.get("groups").toResult() }
@@ -37,6 +39,18 @@ class GroupApi(private val http: HttpClient) {
     suspend fun previewInvite(code: String): AppResult<InvitePreview> = apiCall { http.get("invites/$code").toResult() }
 
     suspend fun acceptInvite(code: String): AppResult<Group> = apiCall { http.post("invites/$code/accept").toResult() }
+
+    /** The printable PDF summary of a group. */
+    suspend fun summaryPdf(groupId: String): AppResult<ByteArray> = apiCall {
+        val response = http.get("groups/$groupId/summary.pdf")
+        if (response.status.isSuccess()) {
+            AppResult.Success(
+                response.readRawBytes(),
+            )
+        } else {
+            AppResult.Failure(response.toAppError())
+        }
+    }
 
     suspend fun addFriend(request: AddMemberRequest): AppResult<Group> =
         apiCall { http.post("friends") { jsonBody(request) }.toResult() }

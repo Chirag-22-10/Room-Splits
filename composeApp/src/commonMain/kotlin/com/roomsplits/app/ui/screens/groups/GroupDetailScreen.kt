@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonRemove
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -109,6 +110,10 @@ fun GroupDetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val exportScope = rememberCoroutineScope()
+    val exportPdf = rememberFileExporter { saved ->
+        if (saved) exportScope.launch { snackbarHostState.showSnackbar("Summary exported") }
+    }
     val currentOnConsumeMessage by rememberUpdatedState(onConsumeMessage)
     val currentOnConsumeDeletedExpense by rememberUpdatedState(onConsumeDeletedExpense)
     LaunchedEffect(deletedExpense) {
@@ -131,6 +136,7 @@ fun GroupDetailScreen(
         when (effect) {
             is GroupDetailEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
             GroupDetailEffect.Closed -> onBack()
+            is GroupDetailEffect.ExportFile -> exportPdf(ExportFile(effect.name, effect.mimeType, effect.bytes))
         }
     }
     GroupDetailContent(
@@ -183,6 +189,7 @@ fun GroupDetailContent(
                         GroupMenu(
                             isOwner = state.isOwner,
                             onAction = { onIntent(GroupDetailIntent.AskGroupAction(it)) },
+                            onExportPdf = { onIntent(GroupDetailIntent.ExportPdf) },
                             onExport = {
                                 exportFile(
                                     ExportFile(
@@ -588,7 +595,12 @@ private fun InviteDialog(dialog: InviteDialog, groupName: String, onShare: (Stri
 }
 
 @Composable
-private fun GroupMenu(isOwner: Boolean, onAction: (GroupAction) -> Unit, onExport: () -> Unit) {
+private fun GroupMenu(
+    isOwner: Boolean,
+    onAction: (GroupAction) -> Unit,
+    onExport: () -> Unit,
+    onExportPdf: () -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More options") }
@@ -599,6 +611,14 @@ private fun GroupMenu(isOwner: Boolean, onAction: (GroupAction) -> Unit, onExpor
                 onClick = {
                     open = false
                     onExport()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Summary as PDF") },
+                leadingIcon = { Icon(Icons.Outlined.PictureAsPdf, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onExportPdf()
                 },
             )
             DropdownMenuItem(

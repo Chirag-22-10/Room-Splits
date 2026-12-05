@@ -25,6 +25,7 @@ import com.roomsplits.server.routes.healthRoutes
 import com.roomsplits.server.routes.meRoutes
 import com.roomsplits.server.routes.ratesRoutes
 import com.roomsplits.server.routes.settlementRoutes
+import com.roomsplits.server.routes.summaryRoutes
 import com.roomsplits.server.settlements.SettlementService
 import com.roomsplits.server.users.UserRepository
 import com.roomsplits.shared.AppInfo
@@ -80,6 +81,7 @@ fun Application.module(config: ServerConfig, clock: Clock = Clock.System, ratePr
         groupRoutes(groups, invites, FriendService(database, groups, clock))
         expenseRoutes(expenses)
         settlementRoutes(settlements)
+        summaryRoutes(groups, expenses, settlements, clock)
         activityRoutes(ActivityService(database))
         ratesRoutes(RatesService(rateProvider ?: httpRateProvider(config), clock))
     }

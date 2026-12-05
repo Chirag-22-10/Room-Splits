@@ -36,6 +36,7 @@ dependencies {
     implementation(libs.postgresql)
     implementation(libs.logback)
     implementation(libs.ktor.client.okhttp)
+    implementation(libs.pdfbox)
     implementation(libs.ktor.client.content.negotiation)
 
     testImplementation(libs.ktor.server.test.host)

@@ -11,6 +11,7 @@ import com.roomsplits.app.domain.GetGroupBalances
 import com.roomsplits.app.ui.mvi.MviViewModel
 import com.roomsplits.shared.api.GroupInvite
 import com.roomsplits.shared.balance.GroupBalances
+import com.roomsplits.shared.export.GroupCsv
 import com.roomsplits.shared.model.Expense
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
@@ -101,6 +102,9 @@ sealed interface GroupDetailIntent {
 
     data object DismissGroupAction : GroupDetailIntent
 
+    /** Fetch the PDF summary and hand it to the platform to save or share. */
+    data object ExportPdf : GroupDetailIntent
+
     data class AskDeleteSettlement(val settlement: Settlement) : GroupDetailIntent
 
     data object ConfirmDeleteSettlement : GroupDetailIntent
@@ -116,6 +120,9 @@ sealed interface GroupDetailEffect {
 
     /** We left or deleted the group: close the screen. */
     data object Closed : GroupDetailEffect
+
+    /** A file to save or share, e.g. the PDF summary. */
+    class ExportFile(val name: String, val mimeType: String, val bytes: ByteArray) : GroupDetailEffect
 }
 
 class GroupDetailViewModel(
@@ -197,6 +204,8 @@ class GroupDetailViewModel(
 
         is GroupDetailIntent.RestoreExpense -> restoreExpense(intent.expense)
 
+        GroupDetailIntent.ExportPdf -> exportPdf()
+
         is GroupDetailIntent.AskDeleteSettlement -> setState { copy(confirmDeleteSettlement = intent.settlement) }
 
         GroupDetailIntent.DismissDeleteSettlement -> setState { copy(confirmDeleteSettlement = null) }
@@ -205,6 +214,20 @@ class GroupDetailViewModel(
 
         GroupDetailIntent.DismissGroupAction ->
             setState { if (groupActionInProgress) this else copy(confirmGroupAction = null) }
+    }
+
+    private fun exportPdf() {
+        val group = currentState.group ?: return
+        viewModelScope.launch {
+            when (val result = groups.summaryPdf(group.id)) {
+                is AppResult.Success -> {
+                    val name = GroupCsv.fileName(group).removeSuffix("-expenses.csv") + "-summary.pdf"
+                    sendEffect(GroupDetailEffect.ExportFile(name, "application/pdf", result.value))
+                }
+
+                is AppResult.Failure -> sendEffect(GroupDetailEffect.ShowMessage(result.error.message))
+            }
+        }
     }
 
     private fun deleteSettlement() {

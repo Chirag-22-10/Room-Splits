@@ -26,9 +26,8 @@ import com.roomsplits.app.ui.components.Avatar
 import com.roomsplits.app.ui.components.EmptyState
 import com.roomsplits.app.ui.components.SecondaryButton
 import com.roomsplits.app.ui.components.SectionHeader
-import com.roomsplits.app.ui.format.Standing
+import com.roomsplits.app.ui.components.SignedAmounts
 import com.roomsplits.app.ui.format.formatAmounts
-import com.roomsplits.app.ui.format.standingOf
 import com.roomsplits.app.ui.screens.expenses.displayName
 import com.roomsplits.app.ui.theme.amountTypography
 import com.roomsplits.app.ui.theme.extendedColors
@@ -101,24 +100,21 @@ fun BalancesTab(
 
 @Composable
 private fun MyPosition(nets: Map<String, Long>, approx: Money?, onSettleUp: () -> Unit) {
-    val standing = standingOf(nets)
-    val color = standing.color()
     AppCard(Modifier.fillMaxWidth()) {
         Column(
             Modifier.padding(MaterialTheme.spacing.lg),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xxs),
         ) {
-            Text(
-                when (standing) {
-                    Standing.Owed -> "You are owed"
-                    Standing.Owes -> "You owe"
-                    Standing.Settled -> "You're settled up"
-                },
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            SignedAmounts(
+                nets,
+                owedLabel = "You are owed",
+                owesLabel = "You owe",
+                settledLabel = "You're settled up",
+                horizontalAlignment = Alignment.Start,
+                amountStyle = MaterialTheme.amountTypography.large,
+                labelStyle = MaterialTheme.typography.labelLarge,
             )
-            if (standing != Standing.Settled) {
-                Text(formatAmounts(nets), style = MaterialTheme.amountTypography.large, color = color)
+            if (nets.isNotEmpty()) {
                 approx?.let { ApproxLine(it) }
                 SecondaryButton(
                     "Settle up",
@@ -129,14 +125,6 @@ private fun MyPosition(nets: Map<String, Long>, approx: Money?, onSettleUp: () -
             }
         }
     }
-}
-
-/** Green when owed, red when owing, neutral when square. */
-@Composable
-private fun Standing.color(): Color = when (this) {
-    Standing.Owed -> MaterialTheme.extendedColors.positive
-    Standing.Owes -> MaterialTheme.extendedColors.negative
-    Standing.Settled -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 @Composable
@@ -180,7 +168,6 @@ private fun DebtRow(group: Group, debt: Debt, myMemberId: String?, onSettle: () 
 @Composable
 private fun MemberBalanceRow(group: Group, memberId: String, nets: Map<String, Long>, myMemberId: String?) {
     val name = group.displayName(memberId, myMemberId)
-    val standing = standingOf(nets)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
@@ -190,24 +177,7 @@ private fun MemberBalanceRow(group: Group, memberId: String, nets: Map<String, L
     ) {
         Avatar(group.members.firstOrNull { it.id == memberId }?.name ?: name)
         Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                when (standing) {
-                    Standing.Owed -> "gets back"
-                    Standing.Owes -> "owes"
-                    Standing.Settled -> "settled up"
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (standing != Standing.Settled) {
-                Text(
-                    formatAmounts(nets),
-                    style = MaterialTheme.amountTypography.small,
-                    color = standing.color(),
-                )
-            }
-        }
+        SignedAmounts(nets, owedLabel = "gets back", owesLabel = "owes", settledLabel = "settled up")
     }
 }
 

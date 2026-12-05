@@ -93,6 +93,8 @@ class GroupRepository(private val api: GroupApi, private val database: DatabaseP
         return api.addMember(groupId, request).onSuccess { database.get().save(it) }
     }
 
+    suspend fun summaryPdf(groupId: String): AppResult<ByteArray> = api.summaryPdf(groupId)
+
     /** The 1:1 group with a friend, created the first time. */
     suspend fun addFriend(name: String?, email: String?): AppResult<Group> {
         val request =

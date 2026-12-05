@@ -182,4 +182,22 @@ class MultiCurrencyTest {
         setContent { RoomSplitsTheme { ApproxLine(Money(-1_240_00, "INR")) } }
         onNodeWithText("≈ −₹1,240.00 in total at today's rates").assertExists()
     }
+
+    @Test
+    fun owedAndOwingInDifferentCurrenciesAreShownApart() = runComposeUiTest {
+        setContent {
+            RoomSplitsTheme {
+                com.roomsplits.app.ui.components.SignedAmounts(
+                    mapOf("INR" to 500_00, "THB" to -200_00),
+                    owedLabel = "gets back",
+                    owesLabel = "owes",
+                    settledLabel = "settled up",
+                )
+            }
+        }
+        onNodeWithText("gets back").assertExists()
+        onNodeWithText("₹500.00").assertExists()
+        onNodeWithText("owes").assertExists()
+        onNodeWithText("฿200.00").assertExists()
+    }
 }

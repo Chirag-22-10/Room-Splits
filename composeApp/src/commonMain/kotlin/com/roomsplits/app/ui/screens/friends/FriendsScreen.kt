@@ -45,9 +45,8 @@ import com.roomsplits.app.ui.components.AppTextField
 import com.roomsplits.app.ui.components.Avatar
 import com.roomsplits.app.ui.components.EmptyState
 import com.roomsplits.app.ui.components.ErrorBanner
-import com.roomsplits.app.ui.format.Standing
+import com.roomsplits.app.ui.components.SignedAmounts
 import com.roomsplits.app.ui.format.formatAmounts
-import com.roomsplits.app.ui.format.standingOf
 import com.roomsplits.app.ui.mvi.CollectEffects
 import com.roomsplits.app.ui.screens.groups.AddMemberForm
 import com.roomsplits.app.ui.theme.amountTypography
@@ -166,35 +165,16 @@ private fun FriendRow(friend: Friend, onClick: () -> Unit) {
     }
 }
 
-/** "owes you ₹500.00" / "you owe ₹200.00" / "settled up", from your side. */
+/** "owes you ₹500.00" / "you owe ₹200.00" / "settled up", from your side; both lines with mixed currencies. */
 @Composable
 fun BalanceLabel(amounts: Map<String, Long>, modifier: Modifier = Modifier) {
-    val standing = standingOf(amounts)
-    Column(modifier, horizontalAlignment = Alignment.End) {
-        Text(
-            when (standing) {
-                Standing.Owed -> "owes you"
-                Standing.Owes -> "you owe"
-                Standing.Settled -> "settled up"
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (standing != Standing.Settled) {
-            val shown = amounts.filterValues { if (standing == Standing.Owed) it > 0 else it < 0 }
-            Text(
-                formatAmounts(shown),
-                style = MaterialTheme.amountTypography.small,
-                color = if (standing ==
-                    Standing.Owed
-                ) {
-                    MaterialTheme.extendedColors.positive
-                } else {
-                    MaterialTheme.extendedColors.negative
-                },
-            )
-        }
-    }
+    SignedAmounts(
+        amounts,
+        owedLabel = "owes you",
+        owesLabel = "you owe",
+        settledLabel = "settled up",
+        modifier = modifier,
+    )
 }
 
 @Composable

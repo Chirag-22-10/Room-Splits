@@ -39,9 +39,7 @@ import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.EmptyState
 import com.roomsplits.app.ui.components.GroupTile
 import com.roomsplits.app.ui.components.MemberStack
-import com.roomsplits.app.ui.format.Standing
 import com.roomsplits.app.ui.format.formatAmounts
-import com.roomsplits.app.ui.format.standingOf
 import com.roomsplits.app.ui.mvi.CollectEffects
 import com.roomsplits.app.ui.theme.amountTypography
 import com.roomsplits.app.ui.theme.extendedColors
@@ -234,23 +232,27 @@ private fun GroupCard(group: Group, balance: Map<String, Long>, onClick: () -> U
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                when (standingOf(balance)) {
-                    Standing.Owed -> Text(
-                        "you are owed ${formatAmounts(balance.filterValues { it > 0 })}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.extendedColors.positive,
-                    )
-
-                    Standing.Owes -> Text(
-                        "you owe ${formatAmounts(balance.filterValues { it < 0 })}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.extendedColors.negative,
-                    )
-
-                    Standing.Settled -> Text(
+                val owed = balance.filterValues { it > 0 }
+                val owes = balance.filterValues { it < 0 }
+                if (owed.isEmpty() && owes.isEmpty()) {
+                    Text(
                         "settled up",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (owed.isNotEmpty()) {
+                    Text(
+                        "you are owed ${formatAmounts(owed)}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.extendedColors.positive,
+                    )
+                }
+                if (owes.isNotEmpty()) {
+                    Text(
+                        "you owe ${formatAmounts(owes)}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.extendedColors.negative,
                     )
                 }
             }

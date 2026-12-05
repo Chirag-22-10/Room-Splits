@@ -36,9 +36,7 @@ import com.roomsplits.app.ui.components.Avatar
 import com.roomsplits.app.ui.components.GroupTile
 import com.roomsplits.app.ui.components.PrimaryButton
 import com.roomsplits.app.ui.components.SectionHeader
-import com.roomsplits.app.ui.format.Standing
 import com.roomsplits.app.ui.format.formatAmounts
-import com.roomsplits.app.ui.format.standingOf
 import com.roomsplits.app.ui.mvi.CollectEffects
 import com.roomsplits.app.ui.theme.amountTypography
 import com.roomsplits.app.ui.theme.extendedColors
@@ -121,30 +119,29 @@ fun FriendDetailContent(
                         )
                     }
                 }
-                val standing = standingOf(friend.amounts)
-                Text(
-                    when (standing) {
-                        Standing.Owed -> "${friend.name} owes you ${formatAmounts(
-                            friend.amounts.filterValues {
-                                it > 0
-                            },
-                        )}"
-
-                        Standing.Owes -> "You owe ${friend.name} ${formatAmounts(
-                            friend.amounts.filterValues {
-                                it < 0
-                            },
-                        )}"
-
-                        Standing.Settled -> "You and ${friend.name} are settled up"
-                    },
-                    style = MaterialTheme.amountTypography.medium,
-                    color = when (standing) {
-                        Standing.Owed -> MaterialTheme.extendedColors.positive
-                        Standing.Owes -> MaterialTheme.extendedColors.negative
-                        Standing.Settled -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
+                val owedToYou = friend.amounts.filterValues { it > 0 }
+                val youOwe = friend.amounts.filterValues { it < 0 }
+                if (owedToYou.isEmpty() && youOwe.isEmpty()) {
+                    Text(
+                        "You and ${friend.name} are settled up",
+                        style = MaterialTheme.amountTypography.medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (owedToYou.isNotEmpty()) {
+                    Text(
+                        "${friend.name} owes you ${formatAmounts(owedToYou)}",
+                        style = MaterialTheme.amountTypography.medium,
+                        color = MaterialTheme.extendedColors.positive,
+                    )
+                }
+                if (youOwe.isNotEmpty()) {
+                    Text(
+                        "You owe ${friend.name} ${formatAmounts(youOwe)}",
+                        style = MaterialTheme.amountTypography.medium,
+                        color = MaterialTheme.extendedColors.negative,
+                    )
+                }
                 PrimaryButton(
                     text = "Add expense with ${friend.name}",
                     onClick = { onIntent(FriendDetailIntent.AddExpense) },
