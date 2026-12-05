@@ -17,13 +17,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -49,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -63,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.AppTextField
 import com.roomsplits.app.ui.components.Avatar
+import com.roomsplits.app.ui.components.CategoryTile
 import com.roomsplits.app.ui.components.ErrorBanner
 import com.roomsplits.app.ui.components.PrimaryButton
 import com.roomsplits.app.ui.components.SectionHeader
@@ -74,6 +77,7 @@ import com.roomsplits.app.ui.mvi.CollectEffects
 import com.roomsplits.app.ui.theme.amountTypography
 import com.roomsplits.app.ui.theme.extendedColors
 import com.roomsplits.app.ui.theme.spacing
+import com.roomsplits.shared.model.ExpenseCategory
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.money.Money
 import com.roomsplits.shared.money.MoneyFormat
@@ -142,19 +146,22 @@ fun ExpenseEditorContent(
                         .padding(horizontal = MaterialTheme.spacing.screen, vertical = MaterialTheme.spacing.lg),
                 ) {
                     ErrorBanner(state.formError)
-                    AppTextField(
-                        value = state.description,
-                        onValueChange = { onIntent(ExpenseEditorIntent.DescriptionChanged(it)) },
-                        label = "Description",
-                        placeholder = "Groceries, rent, dinner…",
-                        leadingIcon = Icons.Outlined.Description,
-                        error = state.errors["description"],
-                        enabled = !state.saving,
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                            imeAction = ImeAction.Next,
-                        ),
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md)) {
+                        CategoryButton(state, onIntent, Modifier.padding(top = MaterialTheme.spacing.sm))
+                        AppTextField(
+                            value = state.description,
+                            onValueChange = { onIntent(ExpenseEditorIntent.DescriptionChanged(it)) },
+                            label = "Description",
+                            placeholder = "Groceries, rent, dinner…",
+                            error = state.errors["description"],
+                            enabled = !state.saving,
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Sentences,
+                                imeAction = ImeAction.Next,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     AmountField(state, onIntent)
                     Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md)) {
                         PayerPicker(group, state, onIntent, Modifier.weight(1f))
@@ -168,6 +175,45 @@ fun ExpenseEditorContent(
                         loading = state.saving,
                     )
                 }
+            }
+        }
+    }
+}
+
+/** The category tile; tapping it lists every category. Follows the description until one is picked. */
+@Composable
+private fun CategoryButton(
+    state: ExpenseEditorState,
+    onIntent: (ExpenseEditorIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        CategoryTile(
+            state.category,
+            size = 56.dp,
+            modifier = Modifier
+                .clip(MaterialTheme.shapes.medium)
+                .clickable(enabled = !state.saving, role = Role.Button, onClickLabel = "Change category") {
+                    open = true
+                }
+                .semantics { contentDescription = "Category: ${state.category.label}" },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            ExpenseCategory.entries.forEach { category ->
+                DropdownMenuItem(
+                    text = { Text(category.label) },
+                    leadingIcon = { CategoryTile(category, size = 32.dp) },
+                    trailingIcon = if (category == state.category) {
+                        { Icon(Icons.Outlined.Check, contentDescription = "Selected") }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        onIntent(ExpenseEditorIntent.CategoryChanged(category))
+                        open = false
+                    },
+                )
             }
         }
     }

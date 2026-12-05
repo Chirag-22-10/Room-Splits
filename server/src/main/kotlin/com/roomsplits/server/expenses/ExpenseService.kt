@@ -12,6 +12,7 @@ import com.roomsplits.server.plugins.ResourceNotFoundException
 import com.roomsplits.server.plugins.ValidationException
 import com.roomsplits.shared.api.ExpenseRequest
 import com.roomsplits.shared.model.Expense
+import com.roomsplits.shared.model.ExpenseCategory
 import com.roomsplits.shared.model.ExpenseSplit
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Payment
@@ -150,6 +151,7 @@ class ExpenseService(private val db: AppDatabase, private val groups: GroupServi
         row[ExpensesTable.spentOn] = request.date.toJavaLocalDate()
         row[ExpensesTable.splitMode] = request.splitMode
         row[ExpensesTable.notes] = request.notes?.trim()?.takeIf { it.isNotEmpty() }
+        row[ExpensesTable.category] = request.category.name
     }
 
     private fun writeParts(expenseId: Uuid, payers: List<Payment>, splits: List<ExpenseSplit>) {
@@ -200,6 +202,7 @@ class ExpenseService(private val db: AppDatabase, private val groups: GroupServi
                 payers = payers[id].orEmpty(),
                 splits = splits[id].orEmpty(),
                 notes = row[ExpensesTable.notes],
+                category = ExpenseCategory.fromName(row[ExpensesTable.category]),
                 createdBy = row[ExpensesTable.createdBy].toString(),
                 createdAt = row[ExpensesTable.createdAt].fromDb(),
                 updatedAt = row[ExpensesTable.updatedAt].fromDb(),

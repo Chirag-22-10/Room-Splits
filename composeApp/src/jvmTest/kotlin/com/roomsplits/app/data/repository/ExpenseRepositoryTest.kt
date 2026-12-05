@@ -95,7 +95,8 @@ class ExpenseRepositoryTest {
             val splits = (ExpenseValidation.check(request, members) as ExpenseCheck.Valid).splits
             return Expense(
                 request.id, "g1", request.description.trim(), request.amount, request.currency, request.date,
-                request.splitMode, request.payers, splits, request.notes, "u1", serverTime, serverTime,
+                request.splitMode, request.payers, splits, request.notes,
+                createdBy = "u1", createdAt = serverTime, updatedAt = serverTime,
             ).also { expenses[it.id] = it }
         }
     }

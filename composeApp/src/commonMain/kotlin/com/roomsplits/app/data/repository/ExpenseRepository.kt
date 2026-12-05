@@ -263,6 +263,7 @@ private fun ExpenseRequest.toExpense(
     payers = payers.filter { it.amount > 0 },
     splits = splits,
     notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+    category = category,
     createdBy = createdBy,
     createdAt = createdAt,
     updatedAt = updatedAt,

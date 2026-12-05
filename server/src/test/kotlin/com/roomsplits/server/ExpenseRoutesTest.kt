@@ -6,6 +6,7 @@ import com.roomsplits.shared.api.AuthResponse
 import com.roomsplits.shared.api.CreateGroupRequest
 import com.roomsplits.shared.api.ExpenseRequest
 import com.roomsplits.shared.model.Expense
+import com.roomsplits.shared.model.ExpenseCategory
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.GroupType
 import com.roomsplits.shared.model.Payment
@@ -213,6 +214,21 @@ class ExpenseRoutesTest {
         assertEquals(HttpStatusCode.NotFound, client.get(path) { auth(flat.asha) }.status)
         assertEquals(HttpStatusCode.NotFound, client.delete(path) { auth(flat.asha) }.status)
         assertTrue(client.get("/groups/${flat.group.id}/expenses") { auth(flat.asha) }.body<List<Expense>>().isEmpty())
+    }
+
+    @Test
+    fun categoriesAreStoredAndDefaultToGeneral() = serverTest { client ->
+        val flat = client.flat()
+        val plain = client.add(flat, flat.groceries()).body<Expense>()
+        assertEquals(ExpenseCategory.GENERAL, plain.category)
+        val tagged = client.add(flat, flat.groceries().copy(category = ExpenseCategory.GROCERIES)).body<Expense>()
+        assertEquals(ExpenseCategory.GROCERIES, tagged.category)
+        val path = "/groups/${flat.group.id}/expenses/${tagged.id}"
+        val edited = client.patch(path) {
+            auth(flat.asha)
+            json(ExpenseRequest.from(tagged).copy(category = ExpenseCategory.HOUSEHOLD))
+        }.body<Expense>()
+        assertEquals(ExpenseCategory.HOUSEHOLD, edited.category)
     }
 
     @Test

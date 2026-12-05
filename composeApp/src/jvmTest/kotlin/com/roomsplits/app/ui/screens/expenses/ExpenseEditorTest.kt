@@ -24,6 +24,7 @@ import com.roomsplits.shared.api.AppJson
 import com.roomsplits.shared.api.AuthTokens
 import com.roomsplits.shared.api.ExpenseRequest
 import com.roomsplits.shared.model.Expense
+import com.roomsplits.shared.model.ExpenseCategory
 import com.roomsplits.shared.model.ExpenseSplit
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.GroupType
@@ -99,7 +100,7 @@ class ExpenseEditorTest {
                     val splits = (ExpenseValidation.check(body, setOf("m1", "m2", "m3")) as ExpenseCheck.Valid).splits
                     val expense = Expense(
                         body.id, "g1", body.description, body.amount, body.currency, body.date, body.splitMode,
-                        body.payers, splits, body.notes, "u1", now, now,
+                        body.payers, splits, body.notes, createdBy = "u1", createdAt = now, updatedAt = now,
                     )
                     stored[expense.id] = expense
                     reply(expense, if (request.method == HttpMethod.Post) HttpStatusCode.Created else HttpStatusCode.OK)
@@ -357,6 +358,28 @@ class ExpenseEditorTest {
     }
 
     @Test
+    fun categoryFollowsTheDescriptionUntilPicked() = runTest {
+        val (vm) = setup()
+        vm.onIntent(ExpenseEditorIntent.DescriptionChanged("Uber"))
+        assertEquals(ExpenseCategory.TRANSPORT, vm.state.value.category)
+        vm.onIntent(ExpenseEditorIntent.DescriptionChanged("Uber to the movies"))
+        assertEquals(ExpenseCategory.TRANSPORT, vm.state.value.category, "First match wins")
+        vm.onIntent(ExpenseEditorIntent.DescriptionChanged("Snacks"))
+        assertEquals(ExpenseCategory.DINING, vm.state.value.category)
+        vm.onIntent(ExpenseEditorIntent.DescriptionChanged("Something"))
+        assertEquals(ExpenseCategory.GENERAL, vm.state.value.category)
+
+        vm.onIntent(ExpenseEditorIntent.CategoryChanged(ExpenseCategory.HOUSEHOLD))
+        vm.onIntent(ExpenseEditorIntent.DescriptionChanged("Dinner"))
+        assertEquals(ExpenseCategory.HOUSEHOLD, vm.state.value.category, "A picked category sticks")
+
+        vm.onIntent(ExpenseEditorIntent.AmountChanged("10"))
+        vm.onIntent(ExpenseEditorIntent.Save)
+        vm.effects.first()
+        assertEquals(ExpenseCategory.HOUSEHOLD, posted!!.category)
+    }
+
+    @Test
     fun screenShowsPerPersonAmounts() = runComposeUiTest {
         val state = ExpenseEditorState(
             groupId = "g1",
@@ -404,7 +427,7 @@ class ExpenseEditorTest {
             }
             onNodeWithText("December 2026").assertExists()
             onNodeWithContentDescription(
-                "Dinner, ₹900.00, Asha paid ₹900.00, you borrowed ₹300.00, Not synced yet",
+                "Dinner, General, ₹900.00, Asha paid ₹900.00, you borrowed ₹300.00, Not synced yet",
             ).assertExists()
         }
     }

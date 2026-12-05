@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.roomsplits.app.data.repository.LocalExpense
 import com.roomsplits.app.data.repository.SyncState
 import com.roomsplits.app.ui.components.AppCard
+import com.roomsplits.app.ui.components.CategoryTile
 import com.roomsplits.app.ui.components.SectionHeader
 import com.roomsplits.app.ui.format.monthYear
 import com.roomsplits.app.ui.format.shortMonth
@@ -69,6 +70,7 @@ private fun ExpenseRow(local: LocalExpense, group: Group, myMemberId: String?, o
                 .clearAndSetSemantics {
                     contentDescription = listOfNotNull(
                         expense.description,
+                        expense.category.label,
                         MoneyFormat.display(Money(expense.amount, expense.currency)),
                         paidSummary,
                         impact.label +
@@ -85,6 +87,7 @@ private fun ExpenseRow(local: LocalExpense, group: Group, myMemberId: String?, o
                 )
                 Text(expense.date.day.toString(), style = MaterialTheme.typography.titleMedium)
             }
+            CategoryTile(expense.category)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xxs)) {
                 Text(
                     expense.description,

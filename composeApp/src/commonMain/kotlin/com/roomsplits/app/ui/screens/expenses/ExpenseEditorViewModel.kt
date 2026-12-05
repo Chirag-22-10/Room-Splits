@@ -9,6 +9,8 @@ import com.roomsplits.app.data.repository.SyncState
 import com.roomsplits.app.ui.format.today
 import com.roomsplits.app.ui.mvi.MviViewModel
 import com.roomsplits.shared.api.ExpenseRequest
+import com.roomsplits.shared.model.CategorySuggester
+import com.roomsplits.shared.model.ExpenseCategory
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Payment
 import com.roomsplits.shared.money.Money
@@ -32,6 +34,9 @@ data class ExpenseEditorState(
     /** The signed-in user's member id in this group. */
     val currentMemberId: String? = null,
     val description: String = "",
+    val category: ExpenseCategory = ExpenseCategory.GENERAL,
+    /** Set once the person picks a category; until then it follows the description. */
+    val categoryChosen: Boolean = false,
     val amountText: String = "",
     val date: LocalDate,
     /** The single payer. Ignored while [multiplePayers] is on. */
@@ -183,6 +188,7 @@ data class ExpenseEditorState(
             splitMode = splitMode,
             payers = payers,
             splits = splitInputs,
+            category = category,
         )
     }
 }
@@ -193,6 +199,8 @@ data class SplitProgress(val text: String, val status: Status) {
 
 sealed interface ExpenseEditorIntent {
     data class DescriptionChanged(val value: String) : ExpenseEditorIntent
+
+    data class CategoryChanged(val category: ExpenseCategory) : ExpenseEditorIntent
 
     data class AmountChanged(val value: String) : ExpenseEditorIntent
 
@@ -254,8 +262,16 @@ class ExpenseEditorViewModel(
 
     override fun onIntent(intent: ExpenseEditorIntent) = when (intent) {
         is ExpenseEditorIntent.DescriptionChanged -> setState {
-            copy(description = intent.value, errors = errors - "description", formError = null)
+            val suggested = if (categoryChosen) {
+                category
+            } else {
+                CategorySuggester.suggest(intent.value)
+                    ?: ExpenseCategory.GENERAL
+            }
+            copy(description = intent.value, category = suggested, errors = errors - "description", formError = null)
         }
+
+        is ExpenseEditorIntent.CategoryChanged -> setState { copy(category = intent.category, categoryChosen = true) }
 
         is ExpenseEditorIntent.AmountChanged -> setState {
             if (isAmountInput(intent.value, decimals)) {
@@ -370,6 +386,8 @@ internal fun ExpenseEditorState.filledFrom(local: LocalExpense): ExpenseEditorSt
     val singlePayer = expense.payers.singleOrNull()
     return withSplit.copy(
         description = expense.description,
+        category = expense.category,
+        categoryChosen = true,
         amountText = money(expense.amount),
         date = expense.date,
         participants = if (expense.splitMode ==

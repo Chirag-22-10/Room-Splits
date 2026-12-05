@@ -33,10 +33,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roomsplits.app.data.repository.SyncState
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.Avatar
+import com.roomsplits.app.ui.components.CategoryTile
 import com.roomsplits.app.ui.components.Pill
 import com.roomsplits.app.ui.components.SectionHeader
 import com.roomsplits.app.ui.format.monthName
