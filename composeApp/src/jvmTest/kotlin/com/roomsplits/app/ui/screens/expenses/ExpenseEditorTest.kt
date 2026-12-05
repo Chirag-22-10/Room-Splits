@@ -49,6 +49,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.builtins.ListSerializer
 import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -77,22 +78,42 @@ class ExpenseEditorTest {
     )
     private var online = true
     private var posted: ExpenseRequest? = null
+    private val stored = linkedMapOf<String, Expense>()
 
-    private suspend fun setup(): Triple<ExpenseEditorViewModel, ExpenseRepository, DatabaseProvider> {
+    class Repos(val groups: GroupRepository, val expenses: ExpenseRepository, val auth: AuthRepository)
+
+    /** Repositories over a fake server that keeps expenses in [stored]. */
+    private suspend fun repos(): Repos {
         val engine = MockEngine { request ->
             if (!online) throw IOException("offline")
             val json = headersOf(HttpHeaders.ContentType, "application/json")
-            if (request.method == HttpMethod.Post) {
-                val body = AppJson.decodeFromString(ExpenseRequest.serializer(), (request.body as TextContent).text)
-                posted = body
-                val splits = (ExpenseValidation.check(body, setOf("m1", "m2", "m3")) as ExpenseCheck.Valid).splits
-                val expense = Expense(
-                    body.id, "g1", body.description, body.amount, body.currency, body.date, body.splitMode,
-                    body.payers, splits, body.notes, "u1", now, now,
+            val path = request.url.encodedPath
+            fun reply(expense: Expense, status: HttpStatusCode = HttpStatusCode.OK) =
+                respond(AppJson.encodeToString(Expense.serializer(), expense), status, json)
+            when {
+                path.endsWith("/restore") -> reply(stored.getValue(path.split("/")[4]))
+
+                request.method == HttpMethod.Post || request.method == HttpMethod.Patch -> {
+                    val body = AppJson.decodeFromString(ExpenseRequest.serializer(), (request.body as TextContent).text)
+                    posted = body
+                    val splits = (ExpenseValidation.check(body, setOf("m1", "m2", "m3")) as ExpenseCheck.Valid).splits
+                    val expense = Expense(
+                        body.id, "g1", body.description, body.amount, body.currency, body.date, body.splitMode,
+                        body.payers, splits, body.notes, "u1", now, now,
+                    )
+                    stored[expense.id] = expense
+                    reply(expense, if (request.method == HttpMethod.Post) HttpStatusCode.Created else HttpStatusCode.OK)
+                }
+
+                request.method == HttpMethod.Delete -> respond("", HttpStatusCode.NoContent)
+
+                path.endsWith("/expenses") -> respond(
+                    AppJson.encodeToString(ListSerializer(Expense.serializer()), stored.values.toList()),
+                    HttpStatusCode.OK,
+                    json,
                 )
-                respond(AppJson.encodeToString(Expense.serializer(), expense), HttpStatusCode.Created, json)
-            } else {
-                respond(AppJson.encodeToString(Group.serializer(), group), HttpStatusCode.OK, json)
+
+                else -> respond(AppJson.encodeToString(Group.serializer(), group), HttpStatusCode.OK, json)
             }
         }
         val http = createHttpClient(engine, AppConfig("https://api.test", false))
@@ -105,10 +126,18 @@ class ExpenseEditorTest {
         tokens.set(AuthTokens("access", "refresh", Instant.fromEpochSeconds(Long.MAX_VALUE / 2000)))
         auth.updateUser(User("u1", "Asha", "asha@example.com", "INR", now))
         auth.restore()
-        val expenses = ExpenseRepository(ExpenseApi(http), db)
-        val vm = ExpenseEditorViewModel("g1", groups, expenses, auth, initialDate = LocalDate(2026, 12, 5))
-        vm.state.first { it.group != null }
-        return Triple(vm, expenses, db)
+        return Repos(groups, ExpenseRepository(ExpenseApi(http), db), auth)
+    }
+
+    private suspend fun Repos.editor(expenseId: String? = null): ExpenseEditorViewModel {
+        val vm = ExpenseEditorViewModel("g1", expenseId, groups, expenses, auth, initialDate = LocalDate(2026, 12, 5))
+        vm.state.first { it.group != null && (expenseId == null || it.editing != null) }
+        return vm
+    }
+
+    private suspend fun setup(): Pair<ExpenseEditorViewModel, ExpenseRepository> {
+        val repos = repos()
+        return repos.editor() to repos.expenses
     }
 
     @Test

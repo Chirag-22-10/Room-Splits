@@ -84,9 +84,12 @@ import org.koin.core.parameter.parametersOf
 @Composable
 fun ExpenseEditorScreen(
     groupId: String,
+    expenseId: String?,
     onClose: (savedOffline: Boolean?) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ExpenseEditorViewModel = koinViewModel(key = "expense-editor-$groupId") { parametersOf(groupId) },
+    viewModel: ExpenseEditorViewModel = koinViewModel(key = "expense-editor-$groupId-$expenseId") {
+        parametersOf(groupId, expenseId)
+    },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     CollectEffects(viewModel.effects) { effect ->
@@ -109,7 +112,7 @@ fun ExpenseEditorContent(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Add expense") },
+                title = { Text(if (state.isEditing) "Edit expense" else "Add expense") },
                 navigationIcon = {
                     IconButton(onClick = onCancel) { Icon(Icons.Outlined.Close, contentDescription = "Cancel") }
                 },
@@ -160,7 +163,7 @@ fun ExpenseEditorContent(
                     if (state.multiplePayers) PayersCard(group, state, onIntent)
                     SplitCard(group, state, onIntent)
                     PrimaryButton(
-                        text = "Save expense",
+                        text = if (state.isEditing) "Save changes" else "Save expense",
                         onClick = { onIntent(ExpenseEditorIntent.Save) },
                         loading = state.saving,
                     )

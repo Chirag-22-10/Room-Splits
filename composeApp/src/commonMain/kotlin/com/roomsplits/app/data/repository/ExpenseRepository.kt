@@ -148,6 +148,23 @@ class ExpenseRepository(
         }
     }
 
+    /** Undoes a delete. The expense reappears at once and disappears again if the server refuses. */
+    suspend fun restore(expense: Expense): AppResult<LocalExpense> {
+        val db = database.get()
+        db.write(expense, SyncState.SAVING)
+        return when (val result = api.restore(expense.groupId, expense.id)) {
+            is AppResult.Success -> {
+                db.write(result.value, SyncState.SYNCED)
+                AppResult.Success(LocalExpense(result.value, SyncState.SYNCED))
+            }
+
+            is AppResult.Failure -> {
+                db.expenseQueries.deleteById(expense.id)
+                result
+            }
+        }
+    }
+
     /** Retries every change in [groupId] that hasn't reached the server. */
     suspend fun sendPending(groupId: String) {
         val db = database.get()

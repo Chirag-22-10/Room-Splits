@@ -35,6 +35,9 @@ fun Route.expenseRoutes(expenses: ExpenseService) {
                     expenses.delete(call.userId(), call.pathId("groupId"), call.pathId("expenseId"))
                     call.respond(HttpStatusCode.NoContent)
                 }
+                post("/restore") {
+                    call.respond(expenses.restore(call.userId(), call.pathId("groupId"), call.pathId("expenseId")))
+                }
             }
         }
     }

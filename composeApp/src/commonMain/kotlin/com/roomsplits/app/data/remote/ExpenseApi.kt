@@ -24,4 +24,7 @@ class ExpenseApi(private val http: HttpClient) {
 
     suspend fun delete(groupId: String, id: String): AppResult<Unit> =
         apiCall { http.delete("groups/$groupId/expenses/$id").toResult() }
+
+    suspend fun restore(groupId: String, id: String): AppResult<Expense> =
+        apiCall { http.post("groups/$groupId/expenses/$id/restore").toResult() }
 }

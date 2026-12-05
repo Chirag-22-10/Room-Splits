@@ -7,6 +7,7 @@ import com.roomsplits.server.db.ExpensesTable
 import com.roomsplits.server.db.fromDb
 import com.roomsplits.server.db.toDb
 import com.roomsplits.server.groups.GroupService
+import com.roomsplits.server.plugins.ConflictException
 import com.roomsplits.server.plugins.ResourceNotFoundException
 import com.roomsplits.server.plugins.ValidationException
 import com.roomsplits.shared.api.ExpenseRequest
@@ -60,6 +61,7 @@ class ExpenseService(private val db: AppDatabase, private val groups: GroupServi
         // A retried create (flaky network, offline queue) returns the expense instead of duplicating it.
         ExpensesTable.selectAll().where { ExpensesTable.id eq expenseId }.singleOrNull()?.let { existing ->
             if (existing[ExpensesTable.groupId] != groupId) throw ResourceNotFoundException()
+            if (existing[ExpensesTable.deletedAt] != null) throw ConflictException("This expense was deleted.")
             return@query load(listOf(existing)).single()
         }
         val splits = validate(request, group)
@@ -101,6 +103,29 @@ class ExpenseService(private val db: AppDatabase, private val groups: GroupServi
             it[updatedAt] = now
         }
         groups.touch(groupId)
+    }
+
+    /** Brings back a deleted expense (undo). Restoring one that isn't deleted is a no-op. */
+    suspend fun restore(userId: Uuid, groupId: Uuid, expenseId: Uuid): Expense = db.query {
+        val group = requireGroup(userId, groupId)
+        val row = ExpensesTable.selectAll()
+            .where { (ExpensesTable.id eq expenseId) and (ExpensesTable.groupId eq groupId) }
+            .singleOrNull() ?: throw ResourceNotFoundException("We couldn't find that expense.")
+        if (row[ExpensesTable.deletedAt] != null) {
+            // Everyone involved must still be in the group, or the balances would point at strangers.
+            val members = group.members.mapTo(mutableSetOf()) { it.id }
+            val expense = load(listOf(row)).single()
+            val involved = expense.payers.map { it.memberId } + expense.splits.map { it.memberId }
+            if (involved.any { it !in members }) {
+                throw ConflictException("Someone in this expense has left the group, so it can't be restored.")
+            }
+            ExpensesTable.update({ ExpensesTable.id eq expenseId }) {
+                it[deletedAt] = null
+                it[updatedAt] = clock.now().toDb()
+            }
+            groups.touch(groupId)
+        }
+        get(expenseId)
     }
 
     private fun JdbcTransaction.requireGroup(userId: Uuid, groupId: Uuid): Group =

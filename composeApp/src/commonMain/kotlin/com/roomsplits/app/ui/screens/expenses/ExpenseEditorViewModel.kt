@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
+import com.roomsplits.app.data.repository.LocalExpense
 import com.roomsplits.app.data.repository.SyncState
 import com.roomsplits.app.ui.format.today
 import com.roomsplits.app.ui.mvi.MviViewModel
@@ -25,6 +26,8 @@ import kotlinx.datetime.LocalDate
 
 data class ExpenseEditorState(
     val groupId: String,
+    /** The expense being edited; null when adding a new one. */
+    val editing: LocalExpense? = null,
     val group: Group? = null,
     /** The signed-in user's member id in this group. */
     val currentMemberId: String? = null,
@@ -46,7 +49,10 @@ data class ExpenseEditorState(
     val formError: String? = null,
     val saving: Boolean = false,
 ) {
-    val currency: String get() = group?.currency ?: "INR"
+    val isEditing: Boolean get() = editing != null
+
+    /** An edited expense keeps its own currency; a new one uses the group's. */
+    val currency: String get() = editing?.expense?.currency ?: group?.currency ?: "INR"
 
     val decimals: Int get() = Money.decimalsOf(currency)
 
@@ -219,6 +225,7 @@ sealed interface ExpenseEditorEffect {
 
 class ExpenseEditorViewModel(
     groupId: String,
+    expenseId: String?,
     private val groups: GroupRepository,
     private val expenses: ExpenseRepository,
     private val auth: AuthRepository,
@@ -230,13 +237,17 @@ class ExpenseEditorViewModel(
         viewModelScope.launch {
             val group = groups.observeGroup(groupId).filterNotNull().first()
             val me = auth.currentUser?.id?.let(group::memberFor)
+            val existing = expenseId?.let { expenses.get(it) }
             setState {
-                copy(
-                    group = group,
-                    currentMemberId = me?.id,
-                    paidBy = paidBy ?: me?.id ?: group.members.firstOrNull()?.id,
-                    participants = participants.ifEmpty { group.members.mapTo(mutableSetOf()) { it.id } },
-                )
+                val base = copy(group = group, currentMemberId = me?.id)
+                if (existing != null) {
+                    base.filledFrom(existing)
+                } else {
+                    base.copy(
+                        paidBy = paidBy ?: me?.id ?: group.members.firstOrNull()?.id,
+                        participants = participants.ifEmpty { group.members.mapTo(mutableSetOf()) { it.id } },
+                    )
+                }
             }
         }
     }
@@ -324,7 +335,11 @@ class ExpenseEditorViewModel(
         setState { copy(saving = true, formError = null) }
         viewModelScope.launch {
             val memberIds = group.members.mapTo(mutableSetOf()) { it.id }
-            when (val result = expenses.add(group.id, state.toRequest(), memberIds, userId)) {
+            val result = when (val original = state.editing) {
+                null -> expenses.add(group.id, state.toRequest(), memberIds, userId)
+                else -> expenses.update(original, state.toRequest(), memberIds)
+            }
+            when (result) {
                 is AppResult.Success -> sendEffect(ExpenseEditorEffect.Saved(result.value.sync == SyncState.LOCAL_ONLY))
 
                 is AppResult.Failure -> {
@@ -344,4 +359,43 @@ class ExpenseEditorViewModel(
             return pattern.matches(text)
         }
     }
+}
+
+/** The editor's fields for an existing expense, so it can be changed in the same screen it was added with. */
+internal fun ExpenseEditorState.filledFrom(local: LocalExpense): ExpenseEditorState {
+    val expense = local.expense
+    val moneyDecimals = Money.decimalsOf(expense.currency)
+    fun money(minor: Long) = MoneyFormat.editable(minor, moneyDecimals)
+    val withSplit = copy(editing = local, splitMode = expense.splitMode)
+    val singlePayer = expense.payers.singleOrNull()
+    return withSplit.copy(
+        description = expense.description,
+        amountText = money(expense.amount),
+        date = expense.date,
+        participants = if (expense.splitMode ==
+            SplitMode.EQUAL
+        ) {
+            expense.splits.mapTo(mutableSetOf()) { it.memberId }
+        } else {
+            participants
+        },
+        splitTexts = if (expense.splitMode == SplitMode.EQUAL) {
+            emptyMap()
+        } else {
+            val decimals = withSplit.valueDecimals(expense.splitMode)
+            mapOf(
+                expense.splitMode to
+                    expense.splits.associate { it.memberId to MoneyFormat.editable(it.value, decimals) },
+            )
+        },
+        paidBy = singlePayer?.memberId ?: expense.payers.firstOrNull()?.memberId,
+        multiplePayers = singlePayer == null,
+        paidTexts = if (singlePayer ==
+            null
+        ) {
+            expense.payers.associate { it.memberId to money(it.amount) }
+        } else {
+            emptyMap()
+        },
+    )
 }

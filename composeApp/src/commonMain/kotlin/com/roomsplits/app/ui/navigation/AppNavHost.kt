@@ -19,11 +19,14 @@ import com.roomsplits.app.ui.screens.PlaceholderScreen
 import com.roomsplits.app.ui.screens.account.AccountScreen
 import com.roomsplits.app.ui.screens.auth.LoginScreen
 import com.roomsplits.app.ui.screens.auth.SignupScreen
+import com.roomsplits.app.ui.screens.expenses.ExpenseDetailScreen
 import com.roomsplits.app.ui.screens.expenses.ExpenseEditorScreen
 import com.roomsplits.app.ui.screens.groups.GroupDetailScreen
 import com.roomsplits.app.ui.screens.groups.GroupEditorScreen
 import com.roomsplits.app.ui.screens.groups.GroupsScreen
 import com.roomsplits.app.ui.screens.groups.JoinGroupScreen
+import com.roomsplits.shared.api.AppJson
+import com.roomsplits.shared.model.Expense
 
 /**
  * Signed-out and signed-in users get separate navigation hosts. When the session changes the whole
@@ -95,6 +98,7 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
             composable<GroupDetailRoute> { entry ->
                 val groupId = entry.toRoute<GroupDetailRoute>().groupId
                 val message by entry.savedStateHandle.getStateFlow<String?>(MESSAGE_KEY, null).collectAsState()
+                val deleted by entry.savedStateHandle.getStateFlow<String?>(DELETED_EXPENSE_KEY, null).collectAsState()
                 GroupDetailScreen(
                     groupId = groupId,
                     onBack = navController::navigateUp,
@@ -102,6 +106,11 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
                     onAddExpense = { navController.navigate(ExpenseEditorRoute(groupId)) },
                     message = message,
                     onConsumeMessage = { entry.savedStateHandle[MESSAGE_KEY] = null },
+                    deletedExpense = deleted?.let {
+                        runCatching { AppJson.decodeFromString(Expense.serializer(), it) }.getOrNull()
+                    },
+                    onConsumeDeletedExpense = { entry.savedStateHandle[DELETED_EXPENSE_KEY] = null },
+                    onOpenExpense = { navController.navigate(ExpenseDetailRoute(groupId, it)) },
                 )
             }
             composable<JoinGroupRoute> { entry ->
@@ -113,9 +122,28 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
                     },
                 )
             }
+            composable<ExpenseDetailRoute> { entry ->
+                val route = entry.toRoute<ExpenseDetailRoute>()
+                ExpenseDetailScreen(
+                    groupId = route.groupId,
+                    expenseId = route.expenseId,
+                    onBack = navController::navigateUp,
+                    onEdit = { navController.navigate(ExpenseEditorRoute(route.groupId, route.expenseId)) },
+                    onDelete = { expense ->
+                        // The group screen below offers the undo.
+                        navController.previousBackStackEntry?.savedStateHandle?.set(
+                            DELETED_EXPENSE_KEY,
+                            AppJson.encodeToString(Expense.serializer(), expense),
+                        )
+                        navController.navigateUp()
+                    },
+                )
+            }
             composable<ExpenseEditorRoute> { entry ->
+                val route = entry.toRoute<ExpenseEditorRoute>()
                 ExpenseEditorScreen(
-                    groupId = entry.toRoute<ExpenseEditorRoute>().groupId,
+                    groupId = route.groupId,
+                    expenseId = route.expenseId,
                     onClose = { savedOffline ->
                         if (savedOffline == true) {
                             navController.previousBackStackEntry?.savedStateHandle?.set(
@@ -133,6 +161,9 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
 
 /** Saved-state key for a one-off message a screen leaves for the one below it. */
 private const val MESSAGE_KEY = "message"
+
+/** Saved-state key for an expense just deleted on the expense screen, as JSON, so the group can offer undo. */
+private const val DELETED_EXPENSE_KEY = "deletedExpense"
 
 fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
     navigate(destination.route) {

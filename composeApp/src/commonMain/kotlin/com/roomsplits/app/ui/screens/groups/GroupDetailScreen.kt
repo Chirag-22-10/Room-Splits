@@ -38,8 +38,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,6 +76,7 @@ import com.roomsplits.app.ui.components.SecondaryButton
 import com.roomsplits.app.ui.mvi.CollectEffects
 import com.roomsplits.app.ui.screens.expenses.ExpenseList
 import com.roomsplits.app.ui.theme.spacing
+import com.roomsplits.shared.model.Expense
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
 import com.roomsplits.shared.model.MemberRole
@@ -91,11 +94,25 @@ fun GroupDetailScreen(
     modifier: Modifier = Modifier,
     message: String? = null,
     onConsumeMessage: () -> Unit = {},
+    deletedExpense: Expense? = null,
+    onConsumeDeletedExpense: () -> Unit = {},
+    onOpenExpense: (String) -> Unit = {},
     viewModel: GroupDetailViewModel = koinViewModel(key = "group-$groupId") { parametersOf(groupId) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val currentOnConsumeMessage by rememberUpdatedState(onConsumeMessage)
+    val currentOnConsumeDeletedExpense by rememberUpdatedState(onConsumeDeletedExpense)
+    LaunchedEffect(deletedExpense) {
+        val expense = deletedExpense ?: return@LaunchedEffect
+        currentOnConsumeDeletedExpense()
+        val result = snackbarHostState.showSnackbar(
+            message = "Deleted \"${expense.description}\"",
+            actionLabel = "Undo",
+            duration = SnackbarDuration.Long,
+        )
+        if (result == SnackbarResult.ActionPerformed) viewModel.onIntent(GroupDetailIntent.RestoreExpense(expense))
+    }
     LaunchedEffect(message) {
         if (message != null) {
             currentOnConsumeMessage()
@@ -108,7 +125,16 @@ fun GroupDetailScreen(
             GroupDetailEffect.Closed -> onBack()
         }
     }
-    GroupDetailContent(state, viewModel::onIntent, onBack, onEdit, onAddExpense, snackbarHostState, modifier)
+    GroupDetailContent(
+        state,
+        viewModel::onIntent,
+        onBack,
+        onEdit,
+        onAddExpense,
+        snackbarHostState,
+        modifier,
+        onOpenExpense = onOpenExpense,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -121,6 +147,7 @@ fun GroupDetailContent(
     onAddExpense: () -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
+    onOpenExpense: (String) -> Unit = {},
 ) {
     val group = state.group
     Scaffold(
@@ -156,7 +183,7 @@ fun GroupDetailContent(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
             when {
-                group != null -> GroupBody(group, state, onIntent)
+                group != null -> GroupBody(group, state, onIntent, onOpenExpense)
 
                 state.unavailable -> EmptyState(
                     icon = Icons.Outlined.GroupOff,
@@ -291,7 +318,12 @@ private fun AddMemberDialog(form: AddMemberForm, onIntent: (GroupDetailIntent) -
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GroupBody(group: Group, state: GroupDetailState, onIntent: (GroupDetailIntent) -> Unit) {
+private fun GroupBody(
+    group: Group,
+    state: GroupDetailState,
+    onIntent: (GroupDetailIntent) -> Unit,
+    onOpenExpense: (String) -> Unit,
+) {
     PullToRefreshBox(
         isRefreshing = state.refreshing,
         onRefresh = { onIntent(GroupDetailIntent.Refresh) },
@@ -330,7 +362,13 @@ private fun GroupBody(group: Group, state: GroupDetailState, onIntent: (GroupDet
                             )
                         } else {
                             // Bottom padding keeps the last row clear of the floating button.
-                            ExpenseList(state.expenses, group, state.myMemberId, Modifier.padding(bottom = 72.dp))
+                            ExpenseList(
+                                state.expenses,
+                                group,
+                                state.myMemberId,
+                                Modifier.padding(bottom = 72.dp),
+                                onOpen = { onOpenExpense(it.expense.id) },
+                            )
                         }
 
                         GroupTab.Balances -> EmptyState(

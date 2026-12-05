@@ -7,6 +7,7 @@ import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.LocalExpense
 import com.roomsplits.app.ui.mvi.MviViewModel
 import com.roomsplits.shared.api.GroupInvite
+import com.roomsplits.shared.model.Expense
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
 import com.roomsplits.shared.model.MemberRole
@@ -88,6 +89,9 @@ sealed interface GroupDetailIntent {
     data object ConfirmGroupAction : GroupDetailIntent
 
     data object DismissGroupAction : GroupDetailIntent
+
+    /** Undo of a delete made on the expense screen. */
+    data class RestoreExpense(val expense: Expense) : GroupDetailIntent
 }
 
 sealed interface GroupDetailEffect {
@@ -158,8 +162,17 @@ class GroupDetailViewModel(
 
         GroupDetailIntent.ConfirmGroupAction -> runGroupAction()
 
+        is GroupDetailIntent.RestoreExpense -> restoreExpense(intent.expense)
+
         GroupDetailIntent.DismissGroupAction ->
             setState { if (groupActionInProgress) this else copy(confirmGroupAction = null) }
+    }
+
+    private fun restoreExpense(expense: Expense) {
+        viewModelScope.launch {
+            val result = expenses.restore(expense)
+            if (result is AppResult.Failure) sendEffect(GroupDetailEffect.ShowMessage(result.error.message))
+        }
     }
 
     private fun runGroupAction() {

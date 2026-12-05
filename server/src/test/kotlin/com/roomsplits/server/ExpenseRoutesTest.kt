@@ -216,6 +216,45 @@ class ExpenseRoutesTest {
     }
 
     @Test
+    fun deletedExpensesCanBeRestored() = serverTest { client ->
+        val flat = client.flat()
+        val request = flat.groceries()
+        val expense = client.add(flat, request).body<Expense>()
+        val path = "/groups/${flat.group.id}/expenses/${expense.id}"
+        client.delete(path) { auth(flat.asha) }
+
+        // Re-sending the original create must not resurrect it silently.
+        assertEquals(HttpStatusCode.Conflict, client.add(flat, request).status)
+
+        val restored = client.post("$path/restore") { auth(flat.rahul) }
+        assertEquals(HttpStatusCode.OK, restored.status)
+        assertEquals(expense.splits, restored.body<Expense>().splits)
+        assertEquals(
+            listOf(expense.id),
+            client.get("/groups/${flat.group.id}/expenses") {
+                auth(flat.asha)
+            }.body<List<Expense>>().map { it.id },
+        )
+        // Restoring twice is harmless.
+        assertEquals(HttpStatusCode.OK, client.post("$path/restore") { auth(flat.asha) }.status)
+    }
+
+    @Test
+    fun restoringIsRefusedWhenSomeoneHasLeft() = serverTest { client ->
+        val flat = client.flat()
+        val expense = client.add(flat, flat.groceries()).body<Expense>()
+        val path = "/groups/${flat.group.id}/expenses/${expense.id}"
+        client.delete(path) { auth(flat.asha) }
+        client.delete("/groups/${flat.group.id}/members/${flat.meeraId}") { auth(flat.asha) }
+        val response = client.post("$path/restore") { auth(flat.asha) }
+        assertEquals(HttpStatusCode.Conflict, response.status)
+        assertEquals(
+            "Someone in this expense has left the group, so it can't be restored.",
+            response.body<ApiErrorBody>().message,
+        )
+    }
+
+    @Test
     fun expensesArePrivateToTheGroup() = serverTest { client ->
         val flat = client.flat()
         val expense = client.add(flat, flat.groceries()).body<Expense>()
