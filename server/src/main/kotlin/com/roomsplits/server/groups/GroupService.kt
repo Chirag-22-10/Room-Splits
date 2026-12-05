@@ -149,8 +149,27 @@ class GroupService(private val db: AppDatabase, private val clock: Clock) {
         loadForMember(userId, groupId)
     }
 
-    /** Non-members get 404, not 403, so group ids can't be probed. */
-    private fun JdbcTransaction.loadForMember(userId: Uuid, groupId: Uuid): Group {
+    /**
+     * Leaves the group. An owner hands ownership to the longest-standing member with an account;
+     * if there's nobody to hand it to, they're asked to delete the group instead.
+     */
+    suspend fun leave(userId: Uuid, groupId: Uuid) = db.query {
+        val group = loadForMember(userId, groupId)
+        val me = group.memberFor(userId.toString()) ?: throw ResourceNotFoundException()
+        if (me.role == MemberRole.OWNER) {
+            val heir = group.members.firstOrNull { it.userId != null && it.id != me.id }
+                ?: throw ConflictException("You're the only member with an account. Delete the group instead.")
+            GroupMembersTable.update({ GroupMembersTable.id eq Uuid.parse(heir.id) }) { it[role] = MemberRole.OWNER }
+        }
+        GroupMembersTable.update({ GroupMembersTable.id eq Uuid.parse(me.id) }) {
+            it[removedAt] = clock.now().toDb()
+            it[role] = MemberRole.MEMBER
+        }
+        touch(groupId)
+    }
+
+    /** Non-members get 404, not 403, so group ids can't be probed. Shared with services nested in groups. */
+    internal fun JdbcTransaction.loadForMember(userId: Uuid, groupId: Uuid): Group {
         val row = findGroupRow(groupId) ?: throw ResourceNotFoundException("We couldn't find that group.")
         val members = activeMembers(listOf(groupId)).map { it.second }
         if (members.none {
@@ -180,7 +199,7 @@ class GroupService(private val db: AppDatabase, private val clock: Clock) {
             )
         }
 
-    private fun touch(groupId: Uuid) {
+    internal fun touch(groupId: Uuid) {
         GroupsTable.update({ GroupsTable.id eq groupId }) { it[updatedAt] = clock.now().toDb() }
     }
 

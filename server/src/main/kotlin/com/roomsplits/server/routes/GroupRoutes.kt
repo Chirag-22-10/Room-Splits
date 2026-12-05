@@ -1,6 +1,7 @@
 package com.roomsplits.server.routes
 
 import com.roomsplits.server.groups.GroupService
+import com.roomsplits.server.groups.InviteService
 import com.roomsplits.server.plugins.AUTH_JWT
 import com.roomsplits.server.plugins.ResourceNotFoundException
 import com.roomsplits.server.plugins.userId
@@ -20,7 +21,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import kotlin.uuid.Uuid
 
-fun Route.groupRoutes(groups: GroupService) {
+fun Route.groupRoutes(groups: GroupService, invites: InviteService) {
     authenticate(AUTH_JWT) {
         route("/groups") {
             get { call.respond(groups.list(call.userId())) }
@@ -39,6 +40,13 @@ fun Route.groupRoutes(groups: GroupService) {
                     groups.delete(call.userId(), call.pathId("groupId"))
                     call.respond(HttpStatusCode.NoContent)
                 }
+                post("/leave") {
+                    groups.leave(call.userId(), call.pathId("groupId"))
+                    call.respond(HttpStatusCode.NoContent)
+                }
+                post("/invites") {
+                    call.respond(HttpStatusCode.Created, invites.createInvite(call.userId(), call.pathId("groupId")))
+                }
                 route("/members") {
                     post {
                         val group = groups.addMember(
@@ -55,6 +63,10 @@ fun Route.groupRoutes(groups: GroupService) {
                     }
                 }
             }
+        }
+        route("/invites/{code}") {
+            get { call.respond(invites.preview(call.userId(), call.parameters["code"].orEmpty())) }
+            post("/accept") { call.respond(invites.accept(call.userId(), call.parameters["code"].orEmpty())) }
         }
     }
 }
