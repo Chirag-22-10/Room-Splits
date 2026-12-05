@@ -2,7 +2,9 @@ package com.roomsplits.server.db
 
 import com.roomsplits.shared.model.GroupType
 import com.roomsplits.shared.model.MemberRole
+import com.roomsplits.shared.split.SplitMode
 import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.javatime.date
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -53,6 +55,80 @@ object GroupMembersTable : Table("split_group_members") {
     val role = enumerationByName<MemberRole>("role", 16)
     val joinedAt = timestampWithTimeZone("joined_at")
     val removedAt = timestampWithTimeZone("removed_at").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+object GroupInvitesTable : Table("group_invites") {
+    val code = varchar("code", 16)
+    val groupId = uuid("group_id").references(GroupsTable.id)
+    val createdBy = uuid("created_by").references(UsersTable.id)
+    val createdAt = timestampWithTimeZone("created_at")
+    val expiresAt = timestampWithTimeZone("expires_at")
+    val revokedAt = timestampWithTimeZone("revoked_at").nullable()
+    override val primaryKey = PrimaryKey(code)
+}
+
+object ExpensesTable : Table("expenses") {
+    val id = uuid("id")
+    val groupId = uuid("group_id").references(GroupsTable.id)
+    val description = varchar("description", 100)
+    val amount = long("amount")
+    val currency = char("currency", 3)
+    val spentOn = date("spent_on")
+    val splitMode = enumerationByName<SplitMode>("split_mode", 16)
+    val notes = varchar("notes", 500).nullable()
+    val category = varchar("category", 24)
+    val receiptType = varchar("receipt_type", 16).nullable()
+    val receiptUploadedAt = timestampWithTimeZone("receipt_uploaded_at").nullable()
+    val version = integer("version")
+    val createdBy = uuid("created_by").references(UsersTable.id)
+    val createdAt = timestampWithTimeZone("created_at")
+    val updatedAt = timestampWithTimeZone("updated_at")
+    val deletedAt = timestampWithTimeZone("deleted_at").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+object ExpensePayersTable : Table("expense_payers") {
+    val expenseId = uuid("expense_id").references(ExpensesTable.id)
+    val memberId = uuid("member_id").references(GroupMembersTable.id)
+    val amount = long("amount")
+    override val primaryKey = PrimaryKey(expenseId, memberId)
+}
+
+object ExpenseSplitsTable : Table("expense_splits") {
+    val expenseId = uuid("expense_id").references(ExpensesTable.id)
+    val memberId = uuid("member_id").references(GroupMembersTable.id)
+    val position = integer("position")
+    val value = long("split_value")
+    val amount = long("amount")
+    override val primaryKey = PrimaryKey(expenseId, memberId)
+}
+
+object SettlementsTable : Table("settlements") {
+    val id = uuid("id")
+    val groupId = uuid("group_id").references(GroupsTable.id)
+    val fromMember = uuid("from_member").references(GroupMembersTable.id)
+    val toMember = uuid("to_member").references(GroupMembersTable.id)
+    val amount = long("amount")
+    val currency = char("currency", 3)
+    val paidOn = date("paid_on")
+    val note = varchar("note", 200).nullable()
+    val method = varchar("method", 30).nullable()
+    val createdBy = uuid("created_by").references(UsersTable.id)
+    val createdAt = timestampWithTimeZone("created_at")
+    val updatedAt = timestampWithTimeZone("updated_at")
+    val deletedAt = timestampWithTimeZone("deleted_at").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+object ActivityTable : Table("activity") {
+    val id = uuid("id")
+    val groupId = uuid("group_id").references(GroupsTable.id)
+    val actorId = uuid("actor_id").references(UsersTable.id)
+    val type = varchar("type", 32)
+    val entityId = uuid("entity_id").nullable()
+    val details = text("details")
+    val createdAt = timestampWithTimeZone("created_at")
     override val primaryKey = PrimaryKey(id)
 }
 
