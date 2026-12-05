@@ -5,12 +5,19 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import com.roomsplits.app.data.auth.InMemoryTokenStorage
+import com.roomsplits.app.data.auth.SessionTokens
 import com.roomsplits.app.data.db.DatabaseProvider
 import com.roomsplits.app.data.db.JvmSqlDriverFactory
 import com.roomsplits.app.data.remote.AppConfig
+import com.roomsplits.app.data.remote.AuthApi
+import com.roomsplits.app.data.remote.ExpenseApi
 import com.roomsplits.app.data.remote.GroupApi
 import com.roomsplits.app.data.remote.createHttpClient
+import com.roomsplits.app.data.repository.AuthRepository
+import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
+import com.roomsplits.app.groupsViewModel
 import com.roomsplits.app.ui.theme.RoomSplitsTheme
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.GroupType
@@ -83,7 +90,14 @@ class GroupsTest {
         try {
             val http =
                 createHttpClient(MockEngine { throw IOException("offline") }, AppConfig("https://api.test", false))
-            val vm = GroupsViewModel(GroupRepository(GroupApi(http), DatabaseProvider(JvmSqlDriverFactory(null))))
+            val db = DatabaseProvider(JvmSqlDriverFactory(null))
+            val vm = groupsViewModel(
+                GroupRepository(GroupApi(http), db),
+                ExpenseRepository(ExpenseApi(http), db),
+                AuthRepository(AuthApi(http), SessionTokens(InMemoryTokenStorage()), db),
+                db,
+                http,
+            )
             assertEquals(GroupsEffect.ShowMessage("You're offline. Showing your saved groups."), vm.effects.first())
         } finally {
             Dispatchers.resetMain()

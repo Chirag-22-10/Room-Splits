@@ -2,6 +2,8 @@ package com.roomsplits.app.data.remote
 
 import com.roomsplits.shared.api.AddMemberRequest
 import com.roomsplits.shared.api.CreateGroupRequest
+import com.roomsplits.shared.api.GroupInvite
+import com.roomsplits.shared.api.InvitePreview
 import com.roomsplits.shared.api.UpdateGroupRequest
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.result.AppResult
@@ -26,6 +28,18 @@ class GroupApi(private val http: HttpClient) {
 
     suspend fun addMember(groupId: String, request: AddMemberRequest): AppResult<Group> =
         apiCall { http.post("groups/$groupId/members") { jsonBody(request) }.toResult() }
+
+    suspend fun leave(groupId: String): AppResult<Unit> = apiCall { http.post("groups/$groupId/leave").toResult() }
+
+    suspend fun createInvite(groupId: String): AppResult<GroupInvite> =
+        apiCall { http.post("groups/$groupId/invites").toResult() }
+
+    suspend fun previewInvite(code: String): AppResult<InvitePreview> = apiCall { http.get("invites/$code").toResult() }
+
+    suspend fun acceptInvite(code: String): AppResult<Group> = apiCall { http.post("invites/$code/accept").toResult() }
+
+    suspend fun addFriend(request: AddMemberRequest): AppResult<Group> =
+        apiCall { http.post("friends") { jsonBody(request) }.toResult() }
 
     suspend fun removeMember(groupId: String, memberId: String): AppResult<Group> =
         apiCall { http.delete("groups/$groupId/members/$memberId").toResult() }
