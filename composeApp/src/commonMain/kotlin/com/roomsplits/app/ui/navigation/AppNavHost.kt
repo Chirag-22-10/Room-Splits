@@ -111,6 +111,9 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
                     },
                     onConsumeDeletedExpense = { entry.savedStateHandle[DELETED_EXPENSE_KEY] = null },
                     onOpenExpense = { navController.navigate(ExpenseDetailRoute(groupId, it)) },
+                    onSettle = { debt ->
+                        navController.navigate(SettleUpRoute(groupId, debt.from, debt.to, debt.amount, debt.currency))
+                    },
                 )
             }
             composable<JoinGroupRoute> { entry ->
@@ -121,6 +124,9 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
                         navController.navigate(GroupDetailRoute(id)) { popUpTo<JoinGroupRoute> { inclusive = true } }
                     },
                 )
+            }
+            composable<SettleUpRoute> {
+                PlaceholderScreen(title = "Settle up", onBack = navController::navigateUp)
             }
             composable<ExpenseDetailRoute> { entry ->
                 val route = entry.toRoute<ExpenseDetailRoute>()

@@ -32,13 +32,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.EmptyState
 import com.roomsplits.app.ui.components.GroupTile
 import com.roomsplits.app.ui.components.MemberStack
+import com.roomsplits.app.ui.format.Standing
+import com.roomsplits.app.ui.format.formatAmounts
+import com.roomsplits.app.ui.format.standingOf
 import com.roomsplits.app.ui.mvi.CollectEffects
+import com.roomsplits.app.ui.theme.amountTypography
+import com.roomsplits.app.ui.theme.extendedColors
 import com.roomsplits.app.ui.theme.spacing
 import com.roomsplits.shared.model.Group
 import org.koin.compose.viewmodel.koinViewModel
@@ -115,14 +121,14 @@ fun GroupsContent(
                     )
                 }
 
-                else -> GroupList(state.groups, onOpenGroup)
+                else -> GroupList(state, onOpenGroup)
             }
         }
     }
 }
 
 @Composable
-private fun GroupList(groups: List<Group>, onOpenGroup: (String) -> Unit) {
+private fun GroupList(state: GroupsState, onOpenGroup: (String) -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
@@ -135,13 +141,53 @@ private fun GroupList(groups: List<Group>, onOpenGroup: (String) -> Unit) {
             ),
             modifier = Modifier.widthIn(max = MaterialTheme.spacing.maxContentWidth).fillMaxSize(),
         ) {
-            items(groups, key = { it.id }) { group -> GroupCard(group, onClick = { onOpenGroup(group.id) }) }
+            item(key = "summary") { BalanceSummaryCard(state.owedToYou, state.youOwe) }
+            items(state.groups, key = { it.id }) { group ->
+                GroupCard(group, state.groupBalances[group.id].orEmpty(), onClick = { onOpenGroup(group.id) })
+            }
+        }
+    }
+}
+
+/** "Overall, you are owed … / you owe …" across every group. */
+@Composable
+private fun BalanceSummaryCard(owedToYou: Map<String, Long>, youOwe: Map<String, Long>, modifier: Modifier = Modifier) {
+    AppCard(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(MaterialTheme.spacing.lg),
+            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.lg),
+        ) {
+            if (owedToYou.isEmpty() && youOwe.isEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xxs)) {
+                    Text("You're all settled up", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Nobody owes anybody anything right now.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                SummaryColumn("You are owed", owedToYou, MaterialTheme.extendedColors.positive, Modifier.weight(1f))
+                SummaryColumn("You owe", youOwe, MaterialTheme.extendedColors.negative, Modifier.weight(1f))
+            }
         }
     }
 }
 
 @Composable
-private fun GroupCard(group: Group, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun SummaryColumn(label: String, amounts: Map<String, Long>, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xxs)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            if (amounts.isEmpty()) "Nothing" else formatAmounts(amounts),
+            style = MaterialTheme.amountTypography.medium,
+            color = if (amounts.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else color,
+        )
+    }
+}
+
+@Composable
+private fun GroupCard(group: Group, balance: Map<String, Long>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     AppCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -162,6 +208,25 @@ private fun GroupCard(group: Group, onClick: () -> Unit, modifier: Modifier = Mo
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                when (standingOf(balance)) {
+                    Standing.Owed -> Text(
+                        "you are owed ${formatAmounts(balance.filterValues { it > 0 })}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.extendedColors.positive,
+                    )
+
+                    Standing.Owes -> Text(
+                        "you owe ${formatAmounts(balance.filterValues { it < 0 })}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.extendedColors.negative,
+                    )
+
+                    Standing.Settled -> Text(
+                        "settled up",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             MemberStack(group.members)
         }

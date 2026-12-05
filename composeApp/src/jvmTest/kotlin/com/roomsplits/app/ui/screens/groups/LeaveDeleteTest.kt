@@ -18,6 +18,7 @@ import com.roomsplits.app.data.remote.createHttpClient
 import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
+import com.roomsplits.app.groupDetailViewModel
 import com.roomsplits.app.ui.theme.RoomSplitsTheme
 import com.roomsplits.shared.api.AppJson
 import com.roomsplits.shared.model.Group
@@ -86,11 +87,12 @@ class LeaveDeleteTest {
         val db = DatabaseProvider(JvmSqlDriverFactory(null))
         val groups = GroupRepository(GroupApi(http), db)
         val vm =
-            GroupDetailViewModel(
+            groupDetailViewModel(
                 "g1",
                 groups,
                 ExpenseRepository(ExpenseApi(http), db),
                 AuthRepository(AuthApi(http), SessionTokens(InMemoryTokenStorage()), db),
+                db,
             )
         vm.state.first { it.group != null && !it.refreshing }
         return vm to groups

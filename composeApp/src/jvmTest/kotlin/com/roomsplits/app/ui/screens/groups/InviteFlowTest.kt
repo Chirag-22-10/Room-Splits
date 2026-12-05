@@ -15,6 +15,7 @@ import com.roomsplits.app.data.remote.createHttpClient
 import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
+import com.roomsplits.app.groupDetailViewModel
 import com.roomsplits.app.ui.theme.RoomSplitsTheme
 import com.roomsplits.shared.api.AppJson
 import com.roomsplits.shared.api.GroupInvite
@@ -147,7 +148,7 @@ class InviteFlowTest {
     @Test
     fun groupDetailLoadsAnInviteForTheDialog() = runTest {
         val (groups, auth) = repos()
-        val vm = GroupDetailViewModel("g1", groups, expenses, auth)
+        val vm = groupDetailViewModel("g1", groups, expenses, auth, db)
         vm.state.first { it.group != null && !it.refreshing }
         vm.onIntent(GroupDetailIntent.OpenInvite)
         assertEquals("K7QF2M9X", vm.state.first { it.invite?.invite != null }.invite!!.invite!!.code)

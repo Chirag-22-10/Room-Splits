@@ -65,7 +65,7 @@ val viewModelModule = module {
     viewModelOf(::AccountViewModel)
     viewModelOf(::GroupsViewModel)
     viewModel { params -> GroupEditorViewModel(params.getOrNull(), get(), get()) }
-    viewModel { params -> GroupDetailViewModel(params.get(), get(), get(), get()) }
+    viewModel { params -> GroupDetailViewModel(params.get(), get(), get(), get(), get()) }
     // Positional: both parameters are Strings, so lookup by type would mix them up.
     viewModel { params ->
         ExpenseEditorViewModel(params[0], params.values.getOrNull(1) as String?, get(), get(), get())

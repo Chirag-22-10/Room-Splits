@@ -5,8 +5,10 @@ import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.LocalExpense
+import com.roomsplits.app.domain.GetGroupBalances
 import com.roomsplits.app.ui.mvi.MviViewModel
 import com.roomsplits.shared.api.GroupInvite
+import com.roomsplits.shared.balance.GroupBalances
 import com.roomsplits.shared.model.Expense
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
@@ -38,6 +40,7 @@ data class GroupDetailState(
     val confirmGroupAction: GroupAction? = null,
     val groupActionInProgress: Boolean = false,
     val expenses: List<LocalExpense> = emptyList(),
+    val balances: GroupBalances = GroupBalances.Empty,
 ) {
     /** The signed-in user's member id in this group. */
     val myMemberId: String? get() = currentUserId?.let { group?.memberFor(it)?.id }
@@ -106,6 +109,7 @@ class GroupDetailViewModel(
     private val groups: GroupRepository,
     private val expenses: ExpenseRepository,
     auth: AuthRepository,
+    groupBalances: GetGroupBalances,
 ) : MviViewModel<GroupDetailState, GroupDetailIntent, GroupDetailEffect>(
     GroupDetailState(groupId = groupId, currentUserId = auth.currentUser?.id),
 ) {
@@ -117,6 +121,9 @@ class GroupDetailViewModel(
         }
         viewModelScope.launch {
             expenses.observeGroupExpenses(groupId).collect { setState { copy(expenses = it) } }
+        }
+        viewModelScope.launch {
+            groupBalances(groupId).collect { setState { copy(balances = it) } }
         }
         refresh(userInitiated = false)
     }

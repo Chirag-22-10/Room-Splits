@@ -20,6 +20,7 @@ import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.LocalExpense
 import com.roomsplits.app.data.repository.SyncState
+import com.roomsplits.app.groupDetailViewModel
 import com.roomsplits.app.ui.screens.groups.GroupDetailIntent
 import com.roomsplits.app.ui.screens.groups.GroupDetailViewModel
 import com.roomsplits.app.ui.theme.RoomSplitsTheme
@@ -201,7 +202,7 @@ class ExpenseDetailTest {
         assertNull(f.expenses.get("e1"))
 
         // The group screen's undo brings it back.
-        val groupVm = GroupDetailViewModel("g1", f.groups, f.expenses, f.auth)
+        val groupVm = groupDetailViewModel("g1", f.groups, f.expenses, f.auth, f.db)
         groupVm.onIntent(GroupDetailIntent.RestoreExpense(rent))
         // The undo shows it straight away as "saving"; wait for the server to confirm it.
         val restored = groupVm.state.first { state -> state.expenses.any { it.sync == SyncState.SYNCED } }

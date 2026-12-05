@@ -21,7 +21,6 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GroupOff
-import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PersonAdd
@@ -76,6 +75,7 @@ import com.roomsplits.app.ui.components.SecondaryButton
 import com.roomsplits.app.ui.mvi.CollectEffects
 import com.roomsplits.app.ui.screens.expenses.ExpenseList
 import com.roomsplits.app.ui.theme.spacing
+import com.roomsplits.shared.balance.Debt
 import com.roomsplits.shared.model.Expense
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
@@ -97,6 +97,7 @@ fun GroupDetailScreen(
     deletedExpense: Expense? = null,
     onConsumeDeletedExpense: () -> Unit = {},
     onOpenExpense: (String) -> Unit = {},
+    onSettle: (Debt) -> Unit = {},
     viewModel: GroupDetailViewModel = koinViewModel(key = "group-$groupId") { parametersOf(groupId) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -134,6 +135,7 @@ fun GroupDetailScreen(
         snackbarHostState,
         modifier,
         onOpenExpense = onOpenExpense,
+        onSettle = onSettle,
     )
 }
 
@@ -148,6 +150,7 @@ fun GroupDetailContent(
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
     onOpenExpense: (String) -> Unit = {},
+    onSettle: (Debt) -> Unit = {},
 ) {
     val group = state.group
     Scaffold(
@@ -183,7 +186,7 @@ fun GroupDetailContent(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
             when {
-                group != null -> GroupBody(group, state, onIntent, onOpenExpense)
+                group != null -> GroupBody(group, state, onIntent, onOpenExpense, onSettle)
 
                 state.unavailable -> EmptyState(
                     icon = Icons.Outlined.GroupOff,
@@ -323,6 +326,7 @@ private fun GroupBody(
     state: GroupDetailState,
     onIntent: (GroupDetailIntent) -> Unit,
     onOpenExpense: (String) -> Unit,
+    onSettle: (Debt) -> Unit,
 ) {
     PullToRefreshBox(
         isRefreshing = state.refreshing,
@@ -371,10 +375,12 @@ private fun GroupBody(
                             )
                         }
 
-                        GroupTab.Balances -> EmptyState(
-                            icon = Icons.Outlined.Handshake,
-                            title = "All settled up",
-                            message = "Balances appear here once expenses are added.",
+                        GroupTab.Balances -> BalancesTab(
+                            group,
+                            state.balances,
+                            state.myMemberId,
+                            onSettle,
+                            Modifier.padding(bottom = 72.dp),
                         )
 
                         GroupTab.Members -> MemberList(group.members, state.currentUserId, onIntent)

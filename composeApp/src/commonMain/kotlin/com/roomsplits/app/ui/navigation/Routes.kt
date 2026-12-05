@@ -31,6 +31,16 @@ import kotlin.reflect.KClass
 
 @Serializable data class ExpenseDetailRoute(val groupId: String, val expenseId: String)
 
+/** Records a payment in [groupId], prefilled from a suggested debt when the fields are set. */
+@Serializable
+data class SettleUpRoute(
+    val groupId: String,
+    val fromMemberId: String? = null,
+    val toMemberId: String? = null,
+    val amount: Long? = null,
+    val currency: String? = null,
+)
+
 /** Adds an expense to [groupId], or edits [expenseId] when set. */
 @Serializable data class ExpenseEditorRoute(val groupId: String, val expenseId: String? = null)
 
