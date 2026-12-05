@@ -17,6 +17,7 @@ import com.roomsplits.app.data.remote.createHttpClient
 import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
+import com.roomsplits.app.data.sync.Outbox
 import com.roomsplits.app.groupDetailViewModel
 import com.roomsplits.app.ui.theme.RoomSplitsTheme
 import com.roomsplits.shared.api.AddMemberRequest
@@ -91,7 +92,7 @@ class MemberManagementTest {
             groupDetailViewModel(
                 "g1",
                 GroupRepository(GroupApi(http), db),
-                ExpenseRepository(ExpenseApi(http), db),
+                ExpenseRepository(ExpenseApi(http), db, Outbox(db)),
                 AuthRepository(AuthApi(http), SessionTokens(InMemoryTokenStorage()), db),
                 db,
                 http,

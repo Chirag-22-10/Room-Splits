@@ -19,6 +19,7 @@ import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.SettlementRepository
+import com.roomsplits.app.data.sync.Outbox
 import com.roomsplits.app.domain.Friend
 import com.roomsplits.app.domain.GetFriends
 import com.roomsplits.app.domain.GetOverallBalances
@@ -161,7 +162,7 @@ class FriendsTest {
         auth.updateUser(User("u1", "Asha", "asha@example.com", "INR", t))
         auth.restore()
         val groupRepo = GroupRepository(GroupApi(http), db)
-        val expensesRepo = ExpenseRepository(ExpenseApi(http), db)
+        val expensesRepo = ExpenseRepository(ExpenseApi(http), db, Outbox(db))
         val settlements = SettlementRepository(SettlementApi(http), db)
         return Triple(
             groupRepo,
@@ -219,7 +220,7 @@ class FriendsTest {
         val vm =
             groupsViewModel(
                 GroupRepository(GroupApi(http), db),
-                ExpenseRepository(ExpenseApi(http), db),
+                ExpenseRepository(ExpenseApi(http), db, Outbox(db)),
                 auth,
                 db,
                 http,

@@ -20,6 +20,7 @@ import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.SettlementRepository
+import com.roomsplits.app.data.sync.Outbox
 import com.roomsplits.app.domain.GetGroupBalances
 import com.roomsplits.app.ui.screens.groups.GroupDetailContent
 import com.roomsplits.app.ui.screens.groups.GroupDetailIntent
@@ -119,7 +120,7 @@ class SettleUpTest {
         auth.updateUser(User(me, "Me", "me@example.com", "INR", t))
         auth.restore()
         val groups = GroupRepository(GroupApi(http), db)
-        val expenses = ExpenseRepository(ExpenseApi(http), db)
+        val expenses = ExpenseRepository(ExpenseApi(http), db, Outbox(db))
         val settlements = SettlementRepository(SettlementApi(http), db)
         val balances = GetGroupBalances(groups, expenses, settlements)
         val vm =

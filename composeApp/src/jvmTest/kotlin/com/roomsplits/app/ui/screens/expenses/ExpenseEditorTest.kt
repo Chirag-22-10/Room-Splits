@@ -19,6 +19,7 @@ import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.LocalExpense
 import com.roomsplits.app.data.repository.SyncState
+import com.roomsplits.app.data.sync.Outbox
 import com.roomsplits.app.ui.theme.RoomSplitsTheme
 import com.roomsplits.shared.api.AppJson
 import com.roomsplits.shared.api.AuthTokens
@@ -127,7 +128,7 @@ class ExpenseEditorTest {
         tokens.set(AuthTokens("access", "refresh", Instant.fromEpochSeconds(Long.MAX_VALUE / 2000)))
         auth.updateUser(User("u1", "Asha", "asha@example.com", "INR", now))
         auth.restore()
-        return Repos(groups, ExpenseRepository(ExpenseApi(http), db), auth)
+        return Repos(groups, ExpenseRepository(ExpenseApi(http), db, Outbox(db)), auth)
     }
 
     private suspend fun Repos.editor(expenseId: String? = null): ExpenseEditorViewModel {

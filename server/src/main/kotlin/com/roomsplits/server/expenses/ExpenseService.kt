@@ -29,8 +29,10 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.plus
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.batchInsert
@@ -39,6 +41,7 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 /**
@@ -51,10 +54,20 @@ class ExpenseService(
     private val clock: Clock,
     private val receipts: ReceiptStore,
 ) {
-    suspend fun list(userId: Uuid, groupId: Uuid): List<Expense> = db.query {
+    /**
+     * The group's expenses. With [updatedSince], only those changed at or after that time, **including deleted
+     * ones** (as tombstones with `deletedAt`), so a client can catch up without downloading everything.
+     */
+    suspend fun list(userId: Uuid, groupId: Uuid, updatedSince: Instant? = null): List<Expense> = db.query {
         requireGroup(userId, groupId)
         val rows = ExpensesTable.selectAll()
-            .where { (ExpensesTable.groupId eq groupId) and ExpensesTable.deletedAt.isNull() }
+            .where {
+                if (updatedSince == null) {
+                    (ExpensesTable.groupId eq groupId) and ExpensesTable.deletedAt.isNull()
+                } else {
+                    (ExpensesTable.groupId eq groupId) and (ExpensesTable.updatedAt greaterEq updatedSince.toDb())
+                }
+            }
             .orderBy(ExpensesTable.spentOn to SortOrder.DESC, ExpensesTable.createdAt to SortOrder.DESC)
             .toList()
         load(rows)
@@ -83,6 +96,7 @@ class ExpenseService(
             it[createdBy] = userId
             it[createdAt] = now
             it[updatedAt] = now
+            it[version] = 1
             writeFields(it, request)
         }
         writeParts(expenseId, request.payers, splits)
@@ -97,6 +111,7 @@ class ExpenseService(
         val splits = validate(request, group)
         ExpensesTable.update({ ExpensesTable.id eq expenseId }) {
             it[updatedAt] = clock.now().toDb()
+            it[version] = version + 1
             writeFields(it, request)
         }
         ExpensePayersTable.deleteWhere { ExpensePayersTable.expenseId eq expenseId }
@@ -114,6 +129,7 @@ class ExpenseService(
         ExpensesTable.update({ ExpensesTable.id eq expenseId }) {
             it[deletedAt] = now
             it[updatedAt] = now
+            it[version] = version + 1
         }
         groups.touch(groupId)
         recordActivity(groupId, userId, ActivityType.EXPENSE_DELETED, clock.now(), expenseId, row.activityDetails())
@@ -136,6 +152,7 @@ class ExpenseService(
             ExpensesTable.update({ ExpensesTable.id eq expenseId }) {
                 it[deletedAt] = null
                 it[updatedAt] = clock.now().toDb()
+                it[version] = version + 1
             }
             groups.touch(groupId)
             recordActivity(
@@ -170,6 +187,7 @@ class ExpenseService(
                 it[receiptType] = type
                 it[receiptUploadedAt] = clock.now().toDb()
                 it[updatedAt] = clock.now().toDb()
+                it[version] = version + 1
             }
             get(expenseId)
         }
@@ -193,6 +211,7 @@ class ExpenseService(
                 it[receiptType] = null
                 it[receiptUploadedAt] = null
                 it[updatedAt] = clock.now().toDb()
+                it[version] = version + 1
             }
             get(expenseId)
         }
@@ -292,6 +311,8 @@ class ExpenseService(
                 createdBy = row[ExpensesTable.createdBy].toString(),
                 createdAt = row[ExpensesTable.createdAt].fromDb(),
                 updatedAt = row[ExpensesTable.updatedAt].fromDb(),
+                version = row[ExpensesTable.version],
+                deletedAt = row[ExpensesTable.deletedAt]?.fromDb(),
             )
         }
     }

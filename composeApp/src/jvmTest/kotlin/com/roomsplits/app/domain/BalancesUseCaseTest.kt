@@ -14,6 +14,7 @@ import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.SettlementRepository
+import com.roomsplits.app.data.sync.Outbox
 import com.roomsplits.shared.api.AppJson
 import com.roomsplits.shared.api.AuthTokens
 import com.roomsplits.shared.balance.Debt
@@ -58,7 +59,7 @@ class BalancesUseCaseTest {
             AppConfig("https://api.test", false),
         )
     private val groups = GroupRepository(GroupApi(http), db)
-    private val expenses = ExpenseRepository(ExpenseApi(http), db)
+    private val expenses = ExpenseRepository(ExpenseApi(http), db, Outbox(db))
     private val settlements = SettlementRepository(SettlementApi(http), db)
 
     private suspend fun seed() {

@@ -7,7 +7,11 @@ import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import com.roomsplits.app.data.db.DatabaseProvider
 import com.roomsplits.app.data.db.RoomSplitsDatabase
+import com.roomsplits.app.data.db.readMeta
+import com.roomsplits.app.data.db.writeMeta
 import com.roomsplits.app.data.remote.ExpenseApi
+import com.roomsplits.app.data.sync.Outbox
+import com.roomsplits.app.data.sync.OutboxOp
 import com.roomsplits.shared.api.AppJson
 import com.roomsplits.shared.api.ExpenseRequest
 import com.roomsplits.shared.model.Expense
@@ -16,6 +20,7 @@ import com.roomsplits.shared.model.ReceiptInfo
 import com.roomsplits.shared.model.Receipts
 import com.roomsplits.shared.result.AppError
 import com.roomsplits.shared.result.AppResult
+import com.roomsplits.shared.result.map
 import com.roomsplits.shared.validation.ExpenseCheck
 import com.roomsplits.shared.validation.ExpenseValidation
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +28,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.builtins.serializer
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -54,6 +60,7 @@ data class LocalExpense(val expense: Expense, val sync: SyncState)
 class ExpenseRepository(
     private val api: ExpenseApi,
     private val database: DatabaseProvider,
+    private val outbox: Outbox,
     private val clock: Clock = Clock.System,
 ) {
     fun observeGroupExpenses(groupId: String): Flow<List<LocalExpense>> = flow {
@@ -84,26 +91,45 @@ class ExpenseRepository(
     }
 
     /**
-     * Sends anything still waiting, then replaces the group's confirmed expenses with the server's list.
-     * Local changes the server hasn't accepted yet are kept as they are.
+     * Sends anything waiting in the outbox, then catches up with the server: the first time with the full list,
+     * afterwards only what changed since the last refresh (deletions arrive as tombstones). Local changes that
+     * haven't been sent yet always win over the server's copy until they're sent (last write wins).
      */
     suspend fun refresh(groupId: String): AppResult<List<Expense>> {
-        sendPending(groupId)
-        val result = api.list(groupId)
+        flushOutbox()
+        val db = database.get()
+        val since = database.readMeta(sinceKey(groupId), Long.serializer())?.let(Instant::fromEpochMilliseconds)
+        val result = api.list(groupId, since)
         if (result is AppResult.Success) {
-            val db = database.get()
+            val changes = result.value
             db.transaction {
-                val keep = result.value.mapTo(mutableSetOf()) { it.id }
-                db.expenseQueries.selectSyncedIdsByGroup(groupId).awaitAsList()
-                    .filterNot { it in keep }
-                    .forEach { db.expenseQueries.deleteById(it) }
-                val unsynced = db.expenseQueries.selectUnsynced().awaitAsList()
-                    .mapNotNullTo(mutableSetOf()) { decode(it.json, it.sync_state)?.expense?.id }
-                result.value.filterNot { it.id in unsynced }.forEach { db.write(it, SyncState.SYNCED) }
+                if (since == null) {
+                    // Full list: anything confirmed earlier but missing now was deleted elsewhere.
+                    val keep = changes.mapTo(mutableSetOf()) { it.id }
+                    db.expenseQueries.selectSyncedIdsByGroup(groupId).awaitAsList()
+                        .filterNot { it in keep }
+                        .forEach { db.expenseQueries.deleteById(it) }
+                }
+                for (expense in changes) {
+                    if (outbox.hasPending(expense.id)) continue
+                    if (expense.deletedAt !=
+                        null
+                    ) {
+                        db.expenseQueries.deleteById(expense.id)
+                    } else {
+                        db.write(expense, SyncState.SYNCED)
+                    }
+                }
             }
+            // The server's own clock, so a phone with the wrong time never skips changes.
+            val newest = changes.maxOfOrNull { it.updatedAt }
+            val next = listOfNotNull(since, newest).maxOrNull()
+            if (next != null) database.writeMeta(sinceKey(groupId), Long.serializer(), next.toEpochMilliseconds())
         }
-        return result
+        return result.map { list -> list.filter { it.deletedAt == null } }
     }
+
+    private fun sinceKey(groupId: String) = "expenses-since:$groupId"
 
     /** Adds an expense. [memberIds] are the group's members, used to validate before anything is saved. */
     suspend fun add(
@@ -157,12 +183,20 @@ class ExpenseRepository(
         return when (val result = api.delete(expense.groupId, expense.id)) {
             is AppResult.Success -> AppResult.Success(expense)
 
-            // Never reached the server (or already gone there): nothing left to undo remotely.
-            is AppResult.Failure -> if (result.error is AppError.NotFound) {
-                AppResult.Success(expense)
-            } else {
-                db.write(expense, local.sync)
-                result
+            is AppResult.Failure -> when (result.error) {
+                // Never reached the server (or already gone there): nothing left to undo remotely.
+                is AppError.NotFound -> AppResult.Success(expense)
+
+                // Offline: it stays deleted here and the delete is sent when the connection is back.
+                is AppError.Network -> {
+                    outbox.enqueueDelete(expense.groupId, expense.id)
+                    AppResult.Success(expense)
+                }
+
+                else -> {
+                    db.write(expense, local.sync)
+                    result
+                }
             }
         }
     }
@@ -236,23 +270,50 @@ class ExpenseRepository(
 
     private fun cacheKey(expense: Expense) = "${expense.id}@${expense.receipt?.uploadedAt}"
 
-    /** Retries every change in [groupId] that hasn't reached the server. */
-    suspend fun sendPending(groupId: String) {
+    /**
+     * Sends queued changes in order. Stops at the first one that can't be sent yet (offline or the server is
+     * struggling) so later changes never overtake earlier ones, and schedules a retry with backoff.
+     */
+    suspend fun flushOutbox(): FlushResult {
+        adoptUnqueued()
         val db = database.get()
-        val pending = db.expenseQueries.selectUnsynced().awaitAsList()
-            .mapNotNull { decode(it.json, it.sync_state) }
-            .filter { it.expense.groupId == groupId }
-        for (local in pending) {
-            val result = upload(groupId, ExpenseRequest.from(local.expense))
+        for (op in outbox.all()) {
+            val now = clock.now()
+            if (op.nextAttemptAt > now) return FlushResult.Waiting(op.nextAttemptAt)
+            val result: AppResult<Expense?> = when (op) {
+                is OutboxOp.UpsertExpense -> upload(op.groupId, op.request)
+                is OutboxOp.DeleteExpense -> api.delete(op.groupId, op.entityId).map { null }
+            }
+            val error = (result as? AppResult.Failure)?.error
             when {
-                result is AppResult.Success -> db.write(result.value, SyncState.SYNCED)
+                error == null || (op is OutboxOp.DeleteExpense && error is AppError.NotFound) -> {
+                    outbox.complete(op)
+                    val saved = (result as? AppResult.Success)?.value
+                    // A newer local edit may have been queued meanwhile; then that one decides what's shown.
+                    if (saved != null && !outbox.hasPending(saved.id)) db.write(saved, SyncState.SYNCED)
+                }
 
-                // The server refuses it for good (e.g. a member was removed meanwhile): don't retry forever.
-                (result as AppResult.Failure).error.isPermanent() -> db.expenseQueries.deleteById(local.expense.id)
+                // Refused for good (e.g. someone in it left the group): drop it; the next refresh shows the truth.
+                error.isPermanent() -> {
+                    outbox.complete(op)
+                    if (op is OutboxOp.UpsertExpense && !outbox.hasPending(op.entityId)) {
+                        db.expenseQueries.deleteById(op.entityId)
+                    }
+                }
 
-                else -> db.expenseQueries.setSyncState(SyncState.LOCAL_ONLY.code, local.expense.id)
+                else -> return FlushResult.Waiting(outbox.retryLater(op, now, error.message))
             }
         }
+        return FlushResult.Done
+    }
+
+    /** Changes saved offline by older versions of the app (before the outbox existed) are queued once. */
+    private suspend fun adoptUnqueued() {
+        val db = database.get()
+        db.expenseQueries.selectUnsynced().awaitAsList()
+            .mapNotNull { decode(it.json, it.sync_state) }
+            .filter { it.sync == SyncState.LOCAL_ONLY && !outbox.hasPending(it.expense.id) }
+            .forEach { outbox.enqueueUpsert(it.expense.groupId, ExpenseRequest.from(it.expense)) }
     }
 
     /** Update, or create if the server has never seen it (it was added while offline). */
@@ -277,6 +338,7 @@ class ExpenseRepository(
 
             is AppResult.Failure -> if (result.error is AppError.Network) {
                 db.expenseQueries.setSyncState(SyncState.LOCAL_ONLY.code, optimistic.id)
+                outbox.enqueueUpsert(optimistic.groupId, ExpenseRequest.from(optimistic))
                 AppResult.Success(LocalExpense(optimistic, SyncState.LOCAL_ONLY))
             } else {
                 if (previous ==
@@ -315,6 +377,14 @@ class ExpenseRepository(
 }
 
 private const val RECEIPT_CACHE_SIZE = 12
+
+/** What flushing the outbox achieved. */
+sealed interface FlushResult {
+    data object Done : FlushResult
+
+    /** Something is still waiting; try again at [retryAt]. */
+    data class Waiting(val retryAt: Instant) : FlushResult
+}
 
 private fun AppError.isPermanent() =
     this is AppError.Validation || this is AppError.NotFound || this is AppError.Forbidden || this is AppError.Conflict

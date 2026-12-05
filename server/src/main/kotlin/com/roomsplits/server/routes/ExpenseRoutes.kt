@@ -2,6 +2,7 @@ package com.roomsplits.server.routes
 
 import com.roomsplits.server.expenses.ExpenseService
 import com.roomsplits.server.plugins.AUTH_JWT
+import com.roomsplits.server.plugins.ValidationException
 import com.roomsplits.server.plugins.userId
 import com.roomsplits.shared.api.ExpenseRequest
 import com.roomsplits.shared.model.Receipts
@@ -23,11 +24,18 @@ import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.utils.io.readRemaining
 import kotlinx.io.readByteArray
+import kotlin.time.Instant
 
 fun Route.expenseRoutes(expenses: ExpenseService) {
     authenticate(AUTH_JWT) {
         route("/groups/{groupId}/expenses") {
-            get { call.respond(expenses.list(call.userId(), call.pathId("groupId"))) }
+            get {
+                val since = call.request.queryParameters["updatedSince"]?.let {
+                    runCatching { Instant.parse(it) }.getOrNull()
+                        ?: throw ValidationException("updatedSince must be an ISO-8601 time.")
+                }
+                call.respond(expenses.list(call.userId(), call.pathId("groupId"), since))
+            }
             post {
                 val expense = expenses.create(call.userId(), call.pathId("groupId"), call.receive<ExpenseRequest>())
                 call.respond(HttpStatusCode.Created, expense)

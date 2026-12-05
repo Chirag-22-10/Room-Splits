@@ -6,6 +6,7 @@ import com.roomsplits.shared.result.AppResult
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
@@ -14,10 +15,15 @@ import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.isSuccess
+import kotlin.time.Instant
 
 class ExpenseApi(private val http: HttpClient) {
-    suspend fun list(groupId: String): AppResult<List<Expense>> =
-        apiCall { http.get("groups/$groupId/expenses").toResult() }
+    /** All expenses, or with [updatedSince] only changes since then, deletions included as tombstones. */
+    suspend fun list(groupId: String, updatedSince: Instant? = null): AppResult<List<Expense>> = apiCall {
+        http.get("groups/$groupId/expenses") {
+            updatedSince?.let { parameter("updatedSince", it.toString()) }
+        }.toResult()
+    }
 
     suspend fun get(groupId: String, id: String): AppResult<Expense> =
         apiCall { http.get("groups/$groupId/expenses/$id").toResult() }

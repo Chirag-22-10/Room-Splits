@@ -20,6 +20,7 @@ import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.LocalExpense
 import com.roomsplits.app.data.repository.SyncState
+import com.roomsplits.app.data.sync.Outbox
 import com.roomsplits.app.groupDetailViewModel
 import com.roomsplits.app.ui.screens.groups.GroupDetailIntent
 import com.roomsplits.app.ui.screens.groups.GroupDetailViewModel
@@ -155,7 +156,7 @@ class ExpenseDetailTest {
         val http = createHttpClient(engine, AppConfig("https://api.test", false))
         val db = DatabaseProvider(JvmSqlDriverFactory(null))
         val groups = GroupRepository(GroupApi(http), db)
-        val expenses = ExpenseRepository(ExpenseApi(http), db)
+        val expenses = ExpenseRepository(ExpenseApi(http), db, Outbox(db))
         groups.refreshGroup("g1")
         expenses.refresh("g1")
         val tokens = SessionTokens(InMemoryTokenStorage())
@@ -242,7 +243,7 @@ class ExpenseDetailTest {
         val f = fixture()
         // Another device attached a receipt; this one only knows from the expense list.
         f.expenses.attachReceipt(f.expenses.get("e1")!!, png)
-        val fresh = ExpenseRepository(ExpenseApi(f.http), f.db)
+        val fresh = ExpenseRepository(ExpenseApi(f.http), f.db, Outbox(f.db))
         val vm = ExpenseDetailViewModel("g1", "e1", f.groups, fresh, f.auth)
         assertTrue(png.contentEquals(vm.state.first { it.receiptBytes != null }.receiptBytes))
     }

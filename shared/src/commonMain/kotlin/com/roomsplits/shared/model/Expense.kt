@@ -38,6 +38,10 @@ data class Expense(
     val createdBy: String,
     val createdAt: Instant,
     val updatedAt: Instant,
+    /** Server version: goes up by one with every change. */
+    val version: Int = 1,
+    /** Set on tombstones from delta sync (`updatedSince`): the expense was deleted at this time. */
+    val deletedAt: Instant? = null,
 ) {
     /** What [memberId] owes for this expense minus what they paid: positive means they owe. */
     fun netFor(memberId: String): Long = splits.filter { it.memberId == memberId }.sumOf { it.amount } -

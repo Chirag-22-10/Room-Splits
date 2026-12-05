@@ -80,6 +80,7 @@ object ExpensesTable : Table("expenses") {
     val category = varchar("category", 24)
     val receiptType = varchar("receipt_type", 16).nullable()
     val receiptUploadedAt = timestampWithTimeZone("receipt_uploaded_at").nullable()
+    val version = integer("version")
     val createdBy = uuid("created_by").references(UsersTable.id)
     val createdAt = timestampWithTimeZone("created_at")
     val updatedAt = timestampWithTimeZone("updated_at")

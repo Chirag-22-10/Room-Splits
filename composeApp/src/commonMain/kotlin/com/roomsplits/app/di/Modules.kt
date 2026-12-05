@@ -17,6 +17,8 @@ import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.data.repository.SettlementRepository
+import com.roomsplits.app.data.sync.Outbox
+import com.roomsplits.app.data.sync.SyncScheduler
 import com.roomsplits.app.domain.GetFriends
 import com.roomsplits.app.domain.GetGroupBalances
 import com.roomsplits.app.domain.GetOverallBalances
@@ -65,7 +67,9 @@ val dataModule = module {
     singleOf(::SessionTokens)
     singleOf(::AuthRepository)
     singleOf(::GroupRepository)
-    single { ExpenseRepository(get(), get()) }
+    singleOf(::Outbox)
+    single { ExpenseRepository(get(), get(), get()) }
+    single { SyncScheduler(get(), get()) }
     singleOf(::SettlementRepository)
     singleOf(::ActivityRepository)
     singleOf(::GetGroupBalances)
@@ -75,7 +79,7 @@ val dataModule = module {
 }
 
 val viewModelModule = module {
-    viewModelOf(::AppViewModel)
+    viewModel { AppViewModel(get(), get()) }
     viewModelOf(::AccountViewModel)
     viewModelOf(::GroupsViewModel)
     viewModelOf(::ActivityViewModel)
