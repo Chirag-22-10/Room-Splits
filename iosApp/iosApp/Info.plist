@@ -15,6 +15,10 @@
 			</array>
 		</dict>
 	</array>
+	<key>RSApiBaseUrl</key>
+	<string>$(RS_API_BASE_URL)</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Room Splits connects to your development server on this network.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
