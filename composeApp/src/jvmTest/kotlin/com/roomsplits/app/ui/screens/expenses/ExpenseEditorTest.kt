@@ -30,6 +30,7 @@ import com.roomsplits.shared.model.GroupType
 import com.roomsplits.shared.model.Member
 import com.roomsplits.shared.model.Payment
 import com.roomsplits.shared.model.User
+import com.roomsplits.shared.split.SplitInput
 import com.roomsplits.shared.split.SplitMode
 import com.roomsplits.shared.validation.ExpenseCheck
 import com.roomsplits.shared.validation.ExpenseValidation
@@ -193,6 +194,80 @@ class ExpenseEditorTest {
     }
 
     @Test
+    fun exactAmountsShowWhatIsLeftAndOnlyValidSplitsSave() = runTest {
+        val (vm) = setup()
+        vm.onIntent(ExpenseEditorIntent.DescriptionChanged("Dinner"))
+        vm.onIntent(ExpenseEditorIntent.AmountChanged("100"))
+        vm.onIntent(ExpenseEditorIntent.SplitModeChanged(SplitMode.EXACT))
+        vm.onIntent(ExpenseEditorIntent.SplitValueChanged("m1", "60"))
+        assertEquals(
+            SplitProgress("₹40.00 left of ₹100.00", SplitProgress.Status.Incomplete),
+            vm.state.value.splitProgress,
+        )
+
+        vm.onIntent(ExpenseEditorIntent.Save)
+        assertEquals("₹40.00 left to assign.", vm.state.first { !it.saving && "splits" in it.errors }.errors["splits"])
+        assertTrue(posted == null, "An invalid split is never sent")
+
+        vm.onIntent(ExpenseEditorIntent.SplitValueChanged("m2", "50"))
+        assertEquals(SplitProgress.Status.Over, vm.state.value.splitProgress?.status)
+        assertEquals("₹10.00 over the total", vm.state.value.splitProgress?.text)
+
+        vm.onIntent(ExpenseEditorIntent.SplitValueChanged("m2", "40"))
+        assertEquals(SplitProgress("All ₹100.00 assigned", SplitProgress.Status.Complete), vm.state.value.splitProgress)
+        vm.onIntent(ExpenseEditorIntent.Save)
+        assertEquals(ExpenseEditorEffect.Saved(offline = false), vm.effects.first())
+        assertEquals(SplitMode.EXACT, posted!!.splitMode)
+        // Meera has no value, so she isn't part of the split at all.
+        assertEquals(listOf(SplitInput("m1", 6000), SplitInput("m2", 4000)), posted!!.splits)
+    }
+
+    @Test
+    fun percentAndSharesPreviewTheMoney() = runTest {
+        val (vm) = setup()
+        vm.onIntent(ExpenseEditorIntent.AmountChanged("300"))
+        vm.onIntent(ExpenseEditorIntent.SplitModeChanged(SplitMode.PERCENT))
+        vm.onIntent(ExpenseEditorIntent.SplitValueChanged("m1", "50"))
+        vm.onIntent(ExpenseEditorIntent.SplitValueChanged("m2", "33.33"))
+        assertEquals("16.67% left", vm.state.value.splitProgress?.text)
+        assertTrue(vm.state.value.shares.isEmpty(), "No preview until it adds up")
+        vm.onIntent(ExpenseEditorIntent.SplitValueChanged("m3", "16.67"))
+        assertEquals(mapOf("m1" to 15000L, "m2" to 9999L, "m3" to 5001L), vm.state.value.shares)
+        vm.onIntent(ExpenseEditorIntent.SplitValueChanged("m3", "16.675"))
+        assertEquals("16.67", vm.state.value.splitText("m3"), "Percentages take two decimals at most")
+
+        // Shares start at one each, so switching gives an equal split straight away.
+        vm.onIntent(ExpenseEditorIntent.SplitModeChanged(SplitMode.SHARES))
+        assertEquals("3 shares in total", vm.state.value.splitProgress?.text)
+        vm.onIntent(ExpenseEditorIntent.SplitValueChanged("m1", "2"))
+        assertEquals(mapOf("m1" to 15000L, "m2" to 7500L, "m3" to 7500L), vm.state.value.shares)
+        vm.onIntent(ExpenseEditorIntent.SplitValueChanged("m1", "1.5"))
+        assertEquals("2", vm.state.value.splitText("m1"), "Shares are whole numbers")
+
+        // Going back to percent keeps what was typed there.
+        vm.onIntent(ExpenseEditorIntent.SplitModeChanged(SplitMode.PERCENT))
+        assertEquals("50", vm.state.value.splitText("m1"))
+    }
+
+    @Test
+    fun modeSwitcherAndPerPersonFields() = runComposeUiTest {
+        val state = ExpenseEditorState(
+            groupId = "g1",
+            group = group,
+            currentMemberId = "m1",
+            amountText = "100",
+            date = LocalDate(2026, 12, 5),
+            paidBy = "m1",
+            splitMode = SplitMode.PERCENT,
+            splitTexts = mapOf(SplitMode.PERCENT to mapOf("m1" to "70", "m2" to "20")),
+        )
+        setContent { RoomSplitsTheme { ExpenseEditorContent(state, {}, {}) } }
+        listOf("Equally", "Exact", "Percent", "Shares").forEach { onNodeWithText(it).assertExists() }
+        onNodeWithContentDescription("Percent for Rahul").assertExists()
+        onNodeWithText("10% left").assertExists()
+    }
+
+    @Test
     fun screenShowsPerPersonAmounts() = runComposeUiTest {
         val state = ExpenseEditorState(
             groupId = "g1",
@@ -205,7 +280,7 @@ class ExpenseEditorTest {
             participants = setOf("m1", "m2"),
         )
         setContent { RoomSplitsTheme { ExpenseEditorContent(state, {}, {}) } }
-        onNodeWithText("Split equally between").assertExists()
+        onNodeWithText("Everyone ticked pays the same.").assertExists()
         assertEquals(2, onAllNodesWithText("₹45.00").fetchSemanticsNodes().size)
         onNodeWithContentDescription("Cancel").assertExists()
         onNodeWithText("Rahul").assertExists()

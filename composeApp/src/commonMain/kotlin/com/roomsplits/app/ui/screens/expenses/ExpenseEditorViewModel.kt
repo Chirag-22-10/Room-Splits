@@ -32,8 +32,11 @@ data class ExpenseEditorState(
     val amountText: String = "",
     val date: LocalDate,
     val paidBy: String? = null,
-    /** Member ids taking part in the split. */
+    /** Member ids taking part in an equal split. */
     val participants: Set<String> = emptySet(),
+    val splitMode: SplitMode = SplitMode.EQUAL,
+    /** What was typed per member for each non-equal mode, kept so switching modes back and forth loses nothing. */
+    val splitTexts: Map<SplitMode, Map<String, String>> = emptyMap(),
     /** Field key ("description", "amount", "payers", "splits") to message. */
     val errors: Map<String, String> = emptyMap(),
     val formError: String? = null,
@@ -46,16 +49,91 @@ data class ExpenseEditorState(
     /** The amount in minor units, or null while the field is empty or not a number. */
     val amount: Long? get() = MoneyFormat.parse(amountText, decimals)
 
-    /** Group members in group order, limited to those taking part. */
+    /** Group members in group order, limited to those taking part in an equal split. */
     val participantIds: List<String> get() = group?.members?.map { it.id }?.filter { it in participants }.orEmpty()
 
-    /** Live preview of what each participant owes. Empty until there's an amount and someone to split with. */
+    /** Decimal places the per-member field accepts in [mode]: money, hundredths of a percent, whole shares. */
+    fun valueDecimals(mode: SplitMode = splitMode): Int = when (mode) {
+        SplitMode.EXACT -> decimals
+        SplitMode.PERCENT -> 2
+        SplitMode.SHARES, SplitMode.EQUAL -> 0
+    }
+
+    fun splitText(memberId: String): String = splitTexts[splitMode]?.get(memberId).orEmpty()
+
+    /** What goes to the split engine: everyone ticked (equal), or everyone with a value above zero. */
+    val splitInputs: List<SplitInput>
+        get() = if (splitMode == SplitMode.EQUAL) {
+            participantIds.map { SplitInput(it) }
+        } else {
+            group?.members.orEmpty().mapNotNull { member ->
+                val value = MoneyFormat.parse(splitText(member.id), valueDecimals()) ?: return@mapNotNull null
+                if (value > 0) SplitInput(member.id, value) else null
+            }
+        }
+
+    private val splitResult: SplitResult? get() = amount?.let { SplitEngine.split(it, splitMode, splitInputs) }
+
+    /** Live preview of what each person owes. Empty while the split can't be worked out yet. */
     val shares: Map<String, Long>
+        get() = (splitResult as? SplitResult.Ok)?.shares?.associate { it.memberId to it.amount }.orEmpty()
+
+    /** A one-line status under the split: how much is left to assign, or that it adds up. */
+    val splitProgress: SplitProgress?
         get() {
-            val total = amount ?: return emptyMap()
-            return when (val result = SplitEngine.equal(total, participantIds)) {
-                is SplitResult.Ok -> result.shares.associate { it.memberId to it.amount }
-                is SplitResult.Invalid -> emptyMap()
+            val total = amount?.takeIf { it > 0 } ?: return null
+            val inputs = splitInputs
+            fun money(minor: Long) = MoneyFormat.display(Money(minor, currency))
+            return when (splitMode) {
+                SplitMode.EQUAL -> {
+                    val people = inputs.size
+                    if (people == 0) return SplitProgress("Choose who to split with.", SplitProgress.Status.Incomplete)
+                    val each = shares.values.minOrNull() ?: return null
+                    val text = if (people ==
+                        1
+                    ) {
+                        "${money(total)} for one person"
+                    } else {
+                        "${money(each)} each · $people people"
+                    }
+                    SplitProgress(text, SplitProgress.Status.Complete)
+                }
+
+                SplitMode.EXACT -> {
+                    val left = total - inputs.sumOf { it.value }
+                    when {
+                        left == 0L -> SplitProgress("All ${money(total)} assigned", SplitProgress.Status.Complete)
+
+                        left > 0 -> SplitProgress(
+                            "${money(left)} left of ${money(total)}",
+                            SplitProgress.Status.Incomplete,
+                        )
+
+                        else -> SplitProgress("${money(-left)} over the total", SplitProgress.Status.Over)
+                    }
+                }
+
+                SplitMode.PERCENT -> {
+                    val left = SplitEngine.PERCENT_TOTAL - inputs.sumOf { it.value }
+                    fun pct(bp: Long) = MoneyFormat.editable(bp, 2) + "%"
+                    when {
+                        left == 0L -> SplitProgress("100% assigned", SplitProgress.Status.Complete)
+                        left > 0 -> SplitProgress("${pct(left)} left", SplitProgress.Status.Incomplete)
+                        else -> SplitProgress("${pct(-left)} over 100%", SplitProgress.Status.Over)
+                    }
+                }
+
+                SplitMode.SHARES -> {
+                    val count = inputs.sumOf { it.value }
+                    if (count == 0L) {
+                        SplitProgress("Give at least one person a share.", SplitProgress.Status.Incomplete)
+                    } else {
+                        SplitProgress(
+                            "$count ${if (count == 1L) "share" else "shares"} in total",
+                            SplitProgress.Status.Complete,
+                        )
+                    }
+                }
             }
         }
 
@@ -67,11 +145,15 @@ data class ExpenseEditorState(
             amount = total,
             currency = currency,
             date = date,
-            splitMode = SplitMode.EQUAL,
+            splitMode = splitMode,
             payers = listOfNotNull(paidBy?.let { Payment(it, total) }),
-            splits = participantIds.map { SplitInput(it) },
+            splits = splitInputs,
         )
     }
+}
+
+data class SplitProgress(val text: String, val status: Status) {
+    enum class Status { Complete, Incomplete, Over }
 }
 
 sealed interface ExpenseEditorIntent {
@@ -87,6 +169,11 @@ sealed interface ExpenseEditorIntent {
 
     /** Selects everyone, or nobody when everyone is already selected. */
     data object AllParticipantsToggled : ExpenseEditorIntent
+
+    data class SplitModeChanged(val mode: SplitMode) : ExpenseEditorIntent
+
+    /** What was typed for [memberId] in the current non-equal mode. */
+    data class SplitValueChanged(val memberId: String, val value: String) : ExpenseEditorIntent
 
     data object Save : ExpenseEditorIntent
 }
@@ -151,6 +238,25 @@ class ExpenseEditorViewModel(
         ExpenseEditorIntent.AllParticipantsToggled -> setState {
             val everyone = group?.members?.mapTo(mutableSetOf()) { it.id }.orEmpty()
             copy(participants = if (participants == everyone) emptySet() else everyone, errors = errors - "splits")
+        }
+
+        is ExpenseEditorIntent.SplitModeChanged -> setState {
+            // Shares start at one each for everyone, the most common starting point.
+            val texts = if (intent.mode == SplitMode.SHARES && splitTexts[SplitMode.SHARES].isNullOrEmpty()) {
+                splitTexts + (SplitMode.SHARES to group?.members.orEmpty().associate { it.id to "1" })
+            } else {
+                splitTexts
+            }
+            copy(splitMode = intent.mode, splitTexts = texts, errors = errors - "splits")
+        }
+
+        is ExpenseEditorIntent.SplitValueChanged -> setState {
+            if (splitMode == SplitMode.EQUAL || !isAmountInput(intent.value, valueDecimals())) {
+                this
+            } else {
+                val current = splitTexts[splitMode].orEmpty() + (intent.memberId to intent.value)
+                copy(splitTexts = splitTexts + (splitMode to current), errors = errors - "splits")
+            }
         }
 
         ExpenseEditorIntent.Save -> save()

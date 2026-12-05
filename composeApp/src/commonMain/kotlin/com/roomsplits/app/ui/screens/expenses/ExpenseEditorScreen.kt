@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -32,6 +33,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -43,10 +47,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.AppTextField
@@ -60,10 +70,12 @@ import com.roomsplits.app.ui.format.toPickerMillis
 import com.roomsplits.app.ui.format.today
 import com.roomsplits.app.ui.mvi.CollectEffects
 import com.roomsplits.app.ui.theme.amountTypography
+import com.roomsplits.app.ui.theme.extendedColors
 import com.roomsplits.app.ui.theme.spacing
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.money.Money
 import com.roomsplits.shared.money.MoneyFormat
+import com.roomsplits.shared.split.SplitMode
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -143,7 +155,7 @@ fun ExpenseEditorContent(
                         PayerPicker(group, state, onIntent, Modifier.weight(1f))
                         DateField(state, onIntent, Modifier.weight(1f))
                     }
-                    ParticipantsCard(group, state, onIntent)
+                    SplitCard(group, state, onIntent)
                     PrimaryButton(
                         text = "Save expense",
                         onClick = { onIntent(ExpenseEditorIntent.Save) },
@@ -261,68 +273,205 @@ private fun DateField(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ParticipantsCard(group: Group, state: ExpenseEditorState, onIntent: (ExpenseEditorIntent) -> Unit) {
-    val shares = state.shares
+private fun SplitCard(group: Group, state: ExpenseEditorState, onIntent: (ExpenseEditorIntent) -> Unit) {
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = MaterialTheme.spacing.sm)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = MaterialTheme.spacing.lg, end = MaterialTheme.spacing.xs),
-            ) {
-                SectionHeader("Split equally between", Modifier.weight(1f))
-                val everyone = state.participants.size == group.members.size
-                TextButton(onClick = {
-                    onIntent(ExpenseEditorIntent.AllParticipantsToggled)
-                }, enabled = !state.saving) {
-                    Text(if (everyone) "Clear" else "Everyone")
-                }
-            }
-            group.members.forEach { member ->
-                val checked = member.id in state.participants
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(
-                            value = checked,
+            SectionHeader(
+                "Split",
+                Modifier.padding(horizontal = MaterialTheme.spacing.lg),
+                action = if (state.splitMode == SplitMode.EQUAL) {
+                    {
+                        val everyone = state.participants.size == group.members.size
+                        TextButton(
+                            onClick = { onIntent(ExpenseEditorIntent.AllParticipantsToggled) },
                             enabled = !state.saving,
-                            role = Role.Checkbox,
-                            onValueChange = { onIntent(ExpenseEditorIntent.ParticipantToggled(member.id)) },
-                        )
-                        .padding(horizontal = MaterialTheme.spacing.lg, vertical = MaterialTheme.spacing.xs),
-                ) {
-                    Checkbox(checked = checked, onCheckedChange = null)
-                    Avatar(member.name)
-                    Text(
-                        group.displayName(member.id, state.currentMemberId),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    shares[member.id]?.let { amount ->
-                        Text(
-                            MoneyFormat.display(Money(amount, state.currency)),
-                            style = MaterialTheme.amountTypography.small,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        ) { Text(if (everyone) "Clear" else "Everyone") }
                     }
+                } else {
+                    null
+                },
+            )
+            SingleChoiceSegmentedButtonRow(
+                Modifier.fillMaxWidth().padding(
+                    horizontal = MaterialTheme.spacing.lg,
+                    vertical = MaterialTheme.spacing.xs,
+                ),
+            ) {
+                SplitMode.entries.forEachIndexed { index, mode ->
+                    SegmentedButton(
+                        selected = state.splitMode == mode,
+                        onClick = { onIntent(ExpenseEditorIntent.SplitModeChanged(mode)) },
+                        shape = SegmentedButtonDefaults.itemShape(index, SplitMode.entries.size),
+                        enabled = !state.saving,
+                        icon = {},
+                        label = { Text(mode.label, maxLines = 1) },
+                    )
                 }
             }
-            state.errors["splits"]?.let {
+            Text(
+                state.splitMode.hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = MaterialTheme.spacing.lg, vertical = MaterialTheme.spacing.xs),
+            )
+            group.members.forEach { member ->
+                if (state.splitMode == SplitMode.EQUAL) {
+                    EqualRow(group, member.id, state, onIntent)
+                } else {
+                    ValueRow(group, member.id, state, onIntent)
+                }
+            }
+            val error = state.errors["splits"]
+            val progress = state.splitProgress
+            if (error != null || progress != null) {
+                val color = when {
+                    error != null || progress?.status == SplitProgress.Status.Over -> MaterialTheme.colorScheme.error
+                    progress?.status == SplitProgress.Status.Complete -> MaterialTheme.extendedColors.positive
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
                 Text(
-                    it,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(
-                        horizontal = MaterialTheme.spacing.lg,
-                        vertical = MaterialTheme.spacing.xs,
-                    ),
+                    error ?: progress!!.text,
+                    color = color,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier
+                        .padding(horizontal = MaterialTheme.spacing.lg, vertical = MaterialTheme.spacing.sm)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
     }
 }
+
+@Composable
+private fun EqualRow(
+    group: Group,
+    memberId: String,
+    state: ExpenseEditorState,
+    onIntent: (ExpenseEditorIntent) -> Unit,
+) {
+    val checked = memberId in state.participants
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                enabled = !state.saving,
+                role = Role.Checkbox,
+                onValueChange = { onIntent(ExpenseEditorIntent.ParticipantToggled(memberId)) },
+            )
+            .padding(horizontal = MaterialTheme.spacing.lg, vertical = MaterialTheme.spacing.xs),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        MemberLabel(group, memberId, state, Modifier.weight(1f))
+        state.shares[memberId]?.let { ShareAmount(it, state.currency) }
+    }
+}
+
+@Composable
+private fun ValueRow(
+    group: Group,
+    memberId: String,
+    state: ExpenseEditorState,
+    onIntent: (ExpenseEditorIntent) -> Unit,
+) {
+    val name = group.displayName(memberId, state.currentMemberId)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = MaterialTheme.spacing.lg, vertical = MaterialTheme.spacing.xs),
+    ) {
+        Column(Modifier.weight(1f)) {
+            MemberLabel(group, memberId, state)
+            // Percent and shares show the money each value works out to.
+            if (state.splitMode != SplitMode.EXACT) {
+                state.shares[memberId]?.let {
+                    Text(
+                        MoneyFormat.display(Money(it, state.currency)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 52.dp),
+                    )
+                }
+            }
+        }
+        OutlinedTextField(
+            value = state.splitText(memberId),
+            onValueChange = { onIntent(ExpenseEditorIntent.SplitValueChanged(memberId, it)) },
+            placeholder = { Text("0") },
+            prefix = if (state.splitMode == SplitMode.EXACT) {
+                { Text(MoneyFormat.symbolOf(state.currency)) }
+            } else {
+                null
+            },
+            suffix = when (state.splitMode) {
+                SplitMode.PERCENT -> {
+                    { Text("%") }
+                }
+
+                SplitMode.SHARES -> {
+                    { Text("×") }
+                }
+
+                else -> null
+            },
+            singleLine = true,
+            enabled = !state.saving,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (state.valueDecimals() == 0) KeyboardType.Number else KeyboardType.Decimal,
+                imeAction = ImeAction.Next,
+            ),
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier
+                .width(132.dp)
+                .semantics { contentDescription = "${state.splitMode.label} for $name" },
+        )
+    }
+}
+
+@Composable
+private fun MemberLabel(group: Group, memberId: String, state: ExpenseEditorState, modifier: Modifier = Modifier) {
+    val member = group.members.first { it.id == memberId }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
+        modifier = modifier,
+    ) {
+        Avatar(member.name)
+        Text(group.displayName(memberId, state.currentMemberId), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun ShareAmount(amount: Long, currency: String) {
+    Text(
+        MoneyFormat.display(Money(amount, currency)),
+        style = MaterialTheme.amountTypography.small,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+private val SplitMode.label: String
+    get() = when (this) {
+        SplitMode.EQUAL -> "Equally"
+        SplitMode.EXACT -> "Exact"
+        SplitMode.PERCENT -> "Percent"
+        SplitMode.SHARES -> "Shares"
+    }
+
+private val SplitMode.hint: String
+    get() = when (this) {
+        SplitMode.EQUAL -> "Everyone ticked pays the same."
+        SplitMode.EXACT -> "Enter what each person owes. It must add up to the total."
+        SplitMode.PERCENT -> "Enter each person's percentage. It must add up to 100%."
+        SplitMode.SHARES -> "Bigger room? Give it 2 shares. People pay in proportion to their shares."
+    }
 
 /** "You" for the signed-in user, otherwise the member's name. */
 fun Group.displayName(memberId: String, myMemberId: String?): String =
