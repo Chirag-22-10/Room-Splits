@@ -9,6 +9,15 @@ enum class GroupType(val label: String) {
     TRIP("Trip"),
     COUPLE("Couple"),
     OTHER("Other"),
+
+    /** A two-person "group" for splitting with one friend outside any group. Shown under Friends, not Groups. */
+    DIRECT("Friend"),
+    ;
+
+    companion object {
+        /** The types people can choose when creating a group. */
+        val selectable: List<GroupType> = listOf(HOME, TRIP, COUPLE, OTHER)
+    }
 }
 
 @Serializable
@@ -44,4 +53,12 @@ data class Group(
     val members: List<Member>,
 ) {
     fun memberFor(userId: String): Member? = members.firstOrNull { it.userId == userId }
+
+    val isDirect: Boolean get() = type == GroupType.DIRECT
+
+    /** What to call the group: the friend's name for a 1:1 group, otherwise its name. */
+    fun titleFor(userId: String?): String = userId?.let(::otherMember)?.name ?: name
+
+    /** For a 1:1 group: the other person, from [userId]'s side. */
+    fun otherMember(userId: String): Member? = if (isDirect) members.firstOrNull { it.userId != userId } else null
 }
