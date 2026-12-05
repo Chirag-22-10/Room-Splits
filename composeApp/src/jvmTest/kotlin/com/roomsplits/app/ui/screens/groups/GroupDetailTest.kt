@@ -11,10 +11,13 @@ import com.roomsplits.app.data.db.DatabaseProvider
 import com.roomsplits.app.data.db.JvmSqlDriverFactory
 import com.roomsplits.app.data.remote.AppConfig
 import com.roomsplits.app.data.remote.AuthApi
+import com.roomsplits.app.data.remote.ExpenseApi
 import com.roomsplits.app.data.remote.GroupApi
 import com.roomsplits.app.data.remote.createHttpClient
 import com.roomsplits.app.data.repository.AuthRepository
+import com.roomsplits.app.data.repository.ExpenseRepository
 import com.roomsplits.app.data.repository.GroupRepository
+import com.roomsplits.app.groupDetailViewModel
 import com.roomsplits.app.ui.theme.RoomSplitsTheme
 import com.roomsplits.shared.api.AppJson
 import com.roomsplits.shared.model.Group
@@ -73,7 +76,14 @@ class GroupDetailTest {
         val http = createHttpClient(engine, AppConfig("https://api.test", false))
         val db = DatabaseProvider(JvmSqlDriverFactory(null))
         val auth = AuthRepository(AuthApi(http), SessionTokens(InMemoryTokenStorage()), db)
-        return GroupDetailViewModel("g1", GroupRepository(GroupApi(http), db), auth)
+        return groupDetailViewModel(
+            "g1",
+            GroupRepository(GroupApi(http), db),
+            ExpenseRepository(ExpenseApi(http), db),
+            auth,
+            db,
+            http,
+        )
     }
 
     @Test
