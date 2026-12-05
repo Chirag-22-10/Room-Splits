@@ -103,6 +103,23 @@ object ExpenseSplitsTable : Table("expense_splits") {
     override val primaryKey = PrimaryKey(expenseId, memberId)
 }
 
+object SettlementsTable : Table("settlements") {
+    val id = uuid("id")
+    val groupId = uuid("group_id").references(GroupsTable.id)
+    val fromMember = uuid("from_member").references(GroupMembersTable.id)
+    val toMember = uuid("to_member").references(GroupMembersTable.id)
+    val amount = long("amount")
+    val currency = char("currency", 3)
+    val paidOn = date("paid_on")
+    val note = varchar("note", 200).nullable()
+    val method = varchar("method", 30).nullable()
+    val createdBy = uuid("created_by").references(UsersTable.id)
+    val createdAt = timestampWithTimeZone("created_at")
+    val updatedAt = timestampWithTimeZone("updated_at")
+    val deletedAt = timestampWithTimeZone("deleted_at").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
 fun Instant.toDb(): OffsetDateTime = OffsetDateTime.ofInstant(toJavaInstant(), ZoneOffset.UTC)
 
 fun OffsetDateTime.fromDb(): Instant = toInstant().toKotlinInstant()

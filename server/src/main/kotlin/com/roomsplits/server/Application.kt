@@ -17,6 +17,8 @@ import com.roomsplits.server.routes.expenseRoutes
 import com.roomsplits.server.routes.groupRoutes
 import com.roomsplits.server.routes.healthRoutes
 import com.roomsplits.server.routes.meRoutes
+import com.roomsplits.server.routes.settlementRoutes
+import com.roomsplits.server.settlements.SettlementService
 import com.roomsplits.server.users.UserRepository
 import com.roomsplits.shared.AppInfo
 import io.ktor.server.application.Application
@@ -50,6 +52,7 @@ fun Application.module(config: ServerConfig, clock: Clock = Clock.System) {
     val auth = AuthService(users, tokens, PasswordHasher(config.bcryptCost))
     val groups = GroupService(database, clock)
     val invites = InviteService(database, groups, clock, config.appBaseUrl)
+    val settlements = SettlementService(database, groups, clock)
     val expenses = ExpenseService(database, groups, clock, ReceiptStore(Path.of(config.receiptsDir)))
 
     configureHttp(config)
@@ -63,5 +66,6 @@ fun Application.module(config: ServerConfig, clock: Clock = Clock.System) {
         meRoutes(users)
         groupRoutes(groups, invites)
         expenseRoutes(expenses)
+        settlementRoutes(settlements)
     }
 }
