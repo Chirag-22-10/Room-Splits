@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.GroupOff
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
@@ -63,6 +64,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.roomsplits.app.platform.ExportFile
+import com.roomsplits.app.platform.rememberFileExporter
 import com.roomsplits.app.platform.rememberShareText
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.AppTextField
@@ -77,6 +80,7 @@ import com.roomsplits.app.ui.mvi.CollectEffects
 import com.roomsplits.app.ui.screens.expenses.ExpenseList
 import com.roomsplits.app.ui.theme.spacing
 import com.roomsplits.shared.balance.Debt
+import com.roomsplits.shared.export.GroupCsv
 import com.roomsplits.shared.model.Expense
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
@@ -156,6 +160,10 @@ fun GroupDetailContent(
     onSettle: (Debt?) -> Unit = {},
 ) {
     val group = state.group
+    val scope = rememberCoroutineScope()
+    val exportFile = rememberFileExporter { saved ->
+        if (saved) scope.launch { snackbarHostState.showSnackbar("Expenses exported") }
+    }
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -172,9 +180,25 @@ fun GroupDetailContent(
                 actions = {
                     if (group != null) {
                         IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, contentDescription = "Edit group") }
-                        GroupMenu(isOwner = state.isOwner, onAction = {
-                            onIntent(GroupDetailIntent.AskGroupAction(it))
-                        })
+                        GroupMenu(
+                            isOwner = state.isOwner,
+                            onAction = { onIntent(GroupDetailIntent.AskGroupAction(it)) },
+                            onExport = {
+                                exportFile(
+                                    ExportFile(
+                                        GroupCsv.fileName(group),
+                                        GroupCsv.MIME_TYPE,
+                                        GroupCsv.build(
+                                            group,
+                                            state.expenses.map {
+                                                it.expense
+                                            },
+                                            state.settlements,
+                                        ).encodeToByteArray(),
+                                    ),
+                                )
+                            },
+                        )
                     }
                 },
             )
@@ -564,11 +588,19 @@ private fun InviteDialog(dialog: InviteDialog, groupName: String, onShare: (Stri
 }
 
 @Composable
-private fun GroupMenu(isOwner: Boolean, onAction: (GroupAction) -> Unit) {
+private fun GroupMenu(isOwner: Boolean, onAction: (GroupAction) -> Unit, onExport: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More options") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Export to CSV") },
+                leadingIcon = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onExport()
+                },
+            )
             DropdownMenuItem(
                 text = { Text("Leave group") },
                 leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = null) },
