@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -77,8 +78,13 @@ import com.roomsplits.app.ui.components.GroupTile
 import com.roomsplits.app.ui.components.Pill
 import com.roomsplits.app.ui.components.SecondaryButton
 import com.roomsplits.app.ui.format.monthName
+import com.roomsplits.app.ui.format.today
 import com.roomsplits.app.ui.mvi.CollectEffects
+import com.roomsplits.app.ui.screens.expenses.ExpenseFilterSheet
 import com.roomsplits.app.ui.screens.expenses.ExpenseList
+import com.roomsplits.app.ui.screens.expenses.ExpenseSearchBar
+import com.roomsplits.app.ui.screens.expenses.filtered
+import com.roomsplits.app.ui.screens.expenses.filteredPayments
 import com.roomsplits.app.ui.theme.spacing
 import com.roomsplits.shared.balance.Debt
 import com.roomsplits.shared.export.GroupCsv
@@ -378,16 +384,7 @@ private fun GroupBody(
                                 message = "Add the first bill. Room Splits works out who owes whom.",
                             )
                         } else {
-                            // Bottom padding keeps the last row clear of the floating button.
-                            ExpenseList(
-                                state.expenses,
-                                group,
-                                state.myMemberId,
-                                Modifier.padding(bottom = 72.dp),
-                                settlements = state.settlements,
-                                onOpen = { onOpenExpense(it.expense.id) },
-                                onOpenSettlement = { onIntent(GroupDetailIntent.AskDeleteSettlement(it)) },
-                            )
+                            ExpensesTab(group, state, onIntent, onOpenExpense)
                         }
 
                         GroupTab.Balances -> BalancesTab(
@@ -598,5 +595,62 @@ private fun GroupMenu(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ExpensesTab(
+    group: Group,
+    state: GroupDetailState,
+    onIntent: (GroupDetailIntent) -> Unit,
+    onOpenExpense: (String) -> Unit,
+) {
+    val today = remember { today() }
+    val filters = state.filters
+    val expenses = remember(state.expenses, filters, group) { state.expenses.filtered(filters, group, today) }
+    val payments =
+        remember(state.settlements, filters, group) { state.settlements.filteredPayments(filters, group, today) }
+    Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md)) {
+        ExpenseSearchBar(
+            filters = filters,
+            group = group,
+            myMemberId = state.myMemberId,
+            onQueryChange = { onIntent(GroupDetailIntent.SearchChanged(it)) },
+            onOpenFilters = { onIntent(GroupDetailIntent.FilterSheetShown(true)) },
+            onRemoveCategory = { onIntent(GroupDetailIntent.CategoryFilterToggled(it)) },
+            onClearMember = { onIntent(GroupDetailIntent.MemberFilterChanged(null)) },
+            onClearDate = { onIntent(GroupDetailIntent.DateFilterChanged(null)) },
+        )
+        if (expenses.isEmpty() && payments.isEmpty()) {
+            EmptyState(
+                icon = Icons.Outlined.SearchOff,
+                title = "No matches",
+                message = "Nothing matches your search and filters.",
+                action = "Clear search and filters" to { onIntent(GroupDetailIntent.ClearFilters) },
+            )
+        } else {
+            // Bottom padding keeps the last row clear of the floating button.
+            ExpenseList(
+                expenses,
+                group,
+                state.myMemberId,
+                Modifier.padding(bottom = 72.dp),
+                settlements = payments,
+                onOpen = { onOpenExpense(it.expense.id) },
+                onOpenSettlement = { onIntent(GroupDetailIntent.AskDeleteSettlement(it)) },
+            )
+        }
+    }
+    if (state.showFilters) {
+        ExpenseFilterSheet(
+            filters = filters,
+            group = group,
+            myMemberId = state.myMemberId,
+            onToggleCategory = { onIntent(GroupDetailIntent.CategoryFilterToggled(it)) },
+            onMemberChange = { onIntent(GroupDetailIntent.MemberFilterChanged(it)) },
+            onDateChange = { onIntent(GroupDetailIntent.DateFilterChanged(it)) },
+            onClear = { onIntent(GroupDetailIntent.ClearFilters) },
+            onDismiss = { onIntent(GroupDetailIntent.FilterSheetShown(false)) },
+        )
     }
 }

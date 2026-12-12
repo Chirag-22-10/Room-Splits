@@ -9,10 +9,13 @@ import com.roomsplits.app.data.repository.RatesRepository
 import com.roomsplits.app.data.repository.SettlementRepository
 import com.roomsplits.app.domain.GetGroupBalances
 import com.roomsplits.app.ui.mvi.MviViewModel
+import com.roomsplits.app.ui.screens.expenses.DateRange
+import com.roomsplits.app.ui.screens.expenses.ExpenseFilters
 import com.roomsplits.shared.api.GroupInvite
 import com.roomsplits.shared.balance.GroupBalances
 import com.roomsplits.shared.export.GroupCsv
 import com.roomsplits.shared.model.Expense
+import com.roomsplits.shared.model.ExpenseCategory
 import com.roomsplits.shared.model.Group
 import com.roomsplits.shared.model.Member
 import com.roomsplits.shared.model.MemberRole
@@ -46,6 +49,9 @@ data class GroupDetailState(
     val settlements: List<Settlement> = emptyList(),
     /** A payment waiting for delete confirmation. */
     val confirmDeleteSettlement: Settlement? = null,
+    /** Search text and filters for the Expenses tab. */
+    val filters: ExpenseFilters = ExpenseFilters(),
+    val showFilters: Boolean = false,
     /** With balances in several currencies: yours, roughly, in the group's currency. */
     val approxTotal: Long? = null,
 ) {
@@ -80,6 +86,18 @@ sealed interface GroupDetailIntent {
     data object ConfirmGroupAction : GroupDetailIntent
 
     data object DismissGroupAction : GroupDetailIntent
+
+    data class SearchChanged(val query: String) : GroupDetailIntent
+
+    data class CategoryFilterToggled(val category: ExpenseCategory) : GroupDetailIntent
+
+    data class MemberFilterChanged(val memberId: String?) : GroupDetailIntent
+
+    data class DateFilterChanged(val range: DateRange?) : GroupDetailIntent
+
+    data object ClearFilters : GroupDetailIntent
+
+    data class FilterSheetShown(val shown: Boolean) : GroupDetailIntent
 
     /** Fetch the PDF summary and hand it to the platform to save or share. */
     data object ExportPdf : GroupDetailIntent
@@ -162,6 +180,24 @@ class GroupDetailViewModel(
         is GroupDetailIntent.RestoreExpense -> restoreExpense(intent.expense)
 
         GroupDetailIntent.ExportPdf -> exportPdf()
+
+        is GroupDetailIntent.SearchChanged -> setState { copy(filters = filters.copy(query = intent.query)) }
+
+        is GroupDetailIntent.CategoryFilterToggled -> setState {
+            val chosen = filters.categories
+            val next = if (intent.category in chosen) chosen - intent.category else chosen + intent.category
+            copy(filters = filters.copy(categories = next))
+        }
+
+        is GroupDetailIntent.MemberFilterChanged -> setState {
+            copy(filters = filters.copy(memberId = intent.memberId))
+        }
+
+        is GroupDetailIntent.DateFilterChanged -> setState { copy(filters = filters.copy(dateRange = intent.range)) }
+
+        GroupDetailIntent.ClearFilters -> setState { copy(filters = ExpenseFilters()) }
+
+        is GroupDetailIntent.FilterSheetShown -> setState { copy(showFilters = intent.shown) }
 
         is GroupDetailIntent.AskDeleteSettlement -> setState { copy(confirmDeleteSettlement = intent.settlement) }
 
