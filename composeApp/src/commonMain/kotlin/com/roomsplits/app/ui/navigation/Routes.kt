@@ -33,6 +33,9 @@ import kotlin.reflect.KClass
 
 @Serializable data class GroupDetailRoute(val groupId: String)
 
+/** Adds people to [groupId], or friends for one-to-one splitting when it's null. */
+@Serializable data class AddPeopleRoute(val groupId: String? = null)
+
 /** Joins a group by invite; [code] is prefilled when opened from a link. */
 @Serializable data class JoinGroupRoute(val code: String? = null)
 

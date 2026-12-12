@@ -27,6 +27,7 @@ import com.roomsplits.app.ui.screens.groups.GroupDetailScreen
 import com.roomsplits.app.ui.screens.groups.GroupEditorScreen
 import com.roomsplits.app.ui.screens.groups.GroupsScreen
 import com.roomsplits.app.ui.screens.groups.JoinGroupScreen
+import com.roomsplits.app.ui.screens.people.AddPeopleScreen
 import com.roomsplits.app.ui.screens.settle.SettleUpPrefill
 import com.roomsplits.app.ui.screens.settle.SettleUpScreen
 import com.roomsplits.shared.api.AppJson
@@ -97,8 +98,26 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
                     onDone = navController::navigateUp,
                 )
             }
-            composable<FriendsRoute> {
-                FriendsScreen(onOpenFriend = { navController.navigate(FriendDetailRoute(it)) })
+            composable<FriendsRoute> { entry ->
+                val message by entry.savedStateHandle.getStateFlow<String?>(MESSAGE_KEY, null).collectAsState()
+                FriendsScreen(
+                    onOpenFriend = { key -> navController.navigate(FriendDetailRoute(key)) },
+                    onAddFriends = { navController.navigate(AddPeopleRoute()) },
+                    message = message,
+                    onConsumeMessage = { entry.savedStateHandle[MESSAGE_KEY] = null },
+                )
+            }
+            composable<AddPeopleRoute> { entry ->
+                AddPeopleScreen(
+                    groupId = entry.toRoute<AddPeopleRoute>().groupId,
+                    onClose = { message ->
+                        message?.let { navController.previousBackStackEntry?.savedStateHandle?.set(MESSAGE_KEY, it) }
+                        navController.navigateUp()
+                    },
+                    onOpenFriend = { key, _ ->
+                        navController.navigate(FriendDetailRoute(key)) { popUpTo<AddPeopleRoute> { inclusive = true } }
+                    },
+                )
             }
             composable<FriendDetailRoute> { entry ->
                 FriendDetailScreen(
@@ -136,6 +155,7 @@ private fun MainNavHost(navController: NavHostController = rememberNavController
                     },
                     onConsumeDeletedExpense = { entry.savedStateHandle[DELETED_EXPENSE_KEY] = null },
                     onOpenExpense = { navController.navigate(ExpenseDetailRoute(groupId, it)) },
+                    onAddPeople = { navController.navigate(AddPeopleRoute(groupId)) },
                     onSettle = { debt ->
                         navController.navigate(
                             debt?.let { SettleUpRoute(groupId, it.from, it.to, it.amount, it.currency) }

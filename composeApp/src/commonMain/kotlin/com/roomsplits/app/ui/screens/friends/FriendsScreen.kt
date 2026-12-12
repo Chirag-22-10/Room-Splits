@@ -30,8 +30,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
@@ -48,7 +50,6 @@ import com.roomsplits.app.ui.components.ErrorBanner
 import com.roomsplits.app.ui.components.SignedAmounts
 import com.roomsplits.app.ui.format.formatAmounts
 import com.roomsplits.app.ui.mvi.CollectEffects
-import com.roomsplits.app.ui.screens.groups.AddMemberForm
 import com.roomsplits.app.ui.theme.amountTypography
 import com.roomsplits.app.ui.theme.extendedColors
 import com.roomsplits.app.ui.theme.spacing
@@ -57,18 +58,27 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun FriendsScreen(
     onOpenFriend: (String) -> Unit,
+    onAddFriends: () -> Unit,
     modifier: Modifier = Modifier,
+    message: String? = null,
+    onConsumeMessage: () -> Unit = {},
     viewModel: FriendsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     CollectEffects(viewModel.effects) { effect ->
         when (effect) {
-            is FriendsEffect.OpenFriend -> onOpenFriend(effect.key)
             is FriendsEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
         }
     }
-    FriendsContent(state, viewModel::onIntent, onOpenFriend, snackbarHostState, modifier)
+    val currentOnConsumeMessage by rememberUpdatedState(onConsumeMessage)
+    LaunchedEffect(message) {
+        if (message != null) {
+            currentOnConsumeMessage()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+    FriendsContent(state, viewModel::onIntent, onOpenFriend, snackbarHostState, modifier, onAddFriends)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -79,6 +89,7 @@ fun FriendsContent(
     onOpenFriend: (String) -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
+    onAddFriends: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -87,7 +98,7 @@ fun FriendsContent(
         floatingActionButton = {
             if (state.friends.isNotEmpty()) {
                 ExtendedFloatingActionButton(
-                    onClick = { onIntent(FriendsIntent.OpenAddFriend) },
+                    onClick = onAddFriends,
                     icon = { Icon(Icons.Outlined.PersonAdd, contentDescription = null) },
                     text = { Text("Add friend") },
                 )
@@ -110,7 +121,7 @@ fun FriendsContent(
                         title = "No friends yet",
                         message = "Add a friend to split one-to-one, outside any group. " +
                             "People in your groups show up here too.",
-                        action = "Add a friend" to { onIntent(FriendsIntent.OpenAddFriend) },
+                        action = "Add a friend" to onAddFriends,
                     )
                 }
 
@@ -133,7 +144,6 @@ fun FriendsContent(
             }
         }
     }
-    state.addFriend?.let { AddFriendDialog(it, onIntent) }
 }
 
 @Composable
@@ -174,53 +184,5 @@ fun BalanceLabel(amounts: Map<String, Long>, modifier: Modifier = Modifier) {
         owesLabel = "you owe",
         settledLabel = "settled up",
         modifier = modifier,
-    )
-}
-
-@Composable
-private fun AddFriendDialog(form: AddMemberForm, onIntent: (FriendsIntent) -> Unit) {
-    AlertDialog(
-        onDismissRequest = { onIntent(FriendsIntent.DismissAddFriend) },
-        title = { Text("Add a friend") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md)) {
-                Text(
-                    "Split with one person outside any group. If they use Room Splits, their email connects you.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                ErrorBanner(form.formError)
-                AppTextField(
-                    value = form.name,
-                    onValueChange = { onIntent(FriendsIntent.NameChanged(it)) },
-                    label = "Name",
-                    error = form.nameError,
-                    enabled = !form.saving,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Next,
-                    ),
-                )
-                AppTextField(
-                    value = form.email,
-                    onValueChange = { onIntent(FriendsIntent.EmailChanged(it)) },
-                    label = "Email (optional)",
-                    error = form.emailError,
-                    enabled = !form.saving,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { onIntent(FriendsIntent.SubmitAddFriend) }),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onIntent(FriendsIntent.SubmitAddFriend) }, enabled = !form.saving) {
-                Text(if (form.saving) "Adding…" else "Add")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = {
-                onIntent(FriendsIntent.DismissAddFriend)
-            }, enabled = !form.saving) { Text("Cancel") }
-        },
     )
 }

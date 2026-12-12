@@ -106,6 +106,7 @@ fun GroupDetailScreen(
     onConsumeDeletedExpense: () -> Unit = {},
     onOpenExpense: (String) -> Unit = {},
     onSettle: (Debt?) -> Unit = {},
+    onAddPeople: () -> Unit = {},
     viewModel: GroupDetailViewModel = koinViewModel(key = "group-$groupId") { parametersOf(groupId) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -149,6 +150,7 @@ fun GroupDetailScreen(
         modifier,
         onOpenExpense = onOpenExpense,
         onSettle = onSettle,
+        onAddPeople = onAddPeople,
     )
 }
 
@@ -164,6 +166,7 @@ fun GroupDetailContent(
     modifier: Modifier = Modifier,
     onOpenExpense: (String) -> Unit = {},
     onSettle: (Debt?) -> Unit = {},
+    onAddPeople: () -> Unit = {},
 ) {
     val group = state.group
     val scope = rememberCoroutineScope()
@@ -222,7 +225,7 @@ fun GroupDetailContent(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
             when {
-                group != null -> GroupBody(group, state, onIntent, onOpenExpense, onSettle)
+                group != null -> GroupBody(group, state, onIntent, onOpenExpense, onSettle, onAddPeople)
 
                 state.unavailable -> EmptyState(
                     icon = Icons.Outlined.GroupOff,
@@ -242,7 +245,6 @@ fun GroupDetailContent(
             }
         }
     }
-    state.addMember?.let { AddMemberDialog(it, onIntent) }
     state.confirmGroupAction?.let { action ->
         val name = group?.name.orEmpty()
         AlertDialog(
@@ -329,55 +331,6 @@ fun GroupDetailContent(
     }
 }
 
-@Composable
-private fun AddMemberDialog(form: AddMemberForm, onIntent: (GroupDetailIntent) -> Unit) {
-    AlertDialog(
-        onDismissRequest = { onIntent(GroupDetailIntent.DismissAddMember) },
-        title = { Text("Add people") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md)) {
-                Text(
-                    "If they already use Room Splits, their email adds them straight away. " +
-                        "Otherwise they join as a placeholder you can invite later.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                ErrorBanner(form.formError)
-                AppTextField(
-                    value = form.name,
-                    onValueChange = { onIntent(GroupDetailIntent.AddMemberNameChanged(it)) },
-                    label = "Name",
-                    error = form.nameError,
-                    enabled = !form.saving,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Next,
-                    ),
-                )
-                AppTextField(
-                    value = form.email,
-                    onValueChange = { onIntent(GroupDetailIntent.AddMemberEmailChanged(it)) },
-                    label = "Email (optional)",
-                    error = form.emailError,
-                    enabled = !form.saving,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { onIntent(GroupDetailIntent.SubmitAddMember) }),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onIntent(GroupDetailIntent.SubmitAddMember) }, enabled = !form.saving) {
-                Text(if (form.saving) "Adding…" else "Add")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = {
-                onIntent(GroupDetailIntent.DismissAddMember)
-            }, enabled = !form.saving) { Text("Cancel") }
-        },
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GroupBody(
@@ -386,6 +339,7 @@ private fun GroupBody(
     onIntent: (GroupDetailIntent) -> Unit,
     onOpenExpense: (String) -> Unit,
     onSettle: (Debt?) -> Unit,
+    onAddPeople: () -> Unit,
 ) {
     PullToRefreshBox(
         isRefreshing = state.refreshing,
@@ -449,6 +403,7 @@ private fun GroupBody(
                             group.members,
                             state.currentUserId,
                             onIntent,
+                            onAddPeople,
                             canAddPeople = !group.isDirect,
                         )
                     }
@@ -484,6 +439,7 @@ private fun MemberList(
     members: List<Member>,
     currentUserId: String?,
     onIntent: (GroupDetailIntent) -> Unit,
+    onAddPeople: () -> Unit,
     canAddPeople: Boolean = true,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
@@ -492,7 +448,7 @@ private fun MemberList(
             if (canAddPeople) {
                 SecondaryButton(
                     text = "Add people",
-                    onClick = { onIntent(GroupDetailIntent.OpenAddMember) },
+                    onClick = onAddPeople,
                     leadingIcon = Icons.Outlined.PersonAdd,
                     modifier = Modifier.weight(1f),
                 )

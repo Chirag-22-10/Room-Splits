@@ -103,37 +103,6 @@ class MemberManagementTest {
     }
 
     @Test
-    fun addingAPlaceholderClosesTheDialogAndUpdatesTheGroup() = runTest {
-        val vm = viewModel()
-        vm.onIntent(GroupDetailIntent.OpenAddMember)
-        vm.onIntent(GroupDetailIntent.AddMemberNameChanged("Priya"))
-        vm.onIntent(GroupDetailIntent.SubmitAddMember)
-
-        assertEquals(GroupDetailEffect.ShowMessage("Priya added to the group"), vm.effects.first())
-        val state = vm.state.first { it.addMember == null }
-        assertEquals(
-            listOf("Asha Mehta", "Rahul Verma", "Priya"),
-            vm.state.first {
-                it.group!!.members.size == 3
-            }.group!!.members.map { it.name },
-        )
-        assertNull(state.addMember)
-        assertEquals(listOf("POST /groups/g1/members"), calls)
-    }
-
-    @Test
-    fun invalidEmailStaysInTheDialog() = runTest {
-        val vm = viewModel()
-        vm.onIntent(GroupDetailIntent.OpenAddMember)
-        vm.onIntent(GroupDetailIntent.AddMemberEmailChanged("not-an-email"))
-        vm.onIntent(GroupDetailIntent.SubmitAddMember)
-
-        val form = vm.state.first { it.addMember?.saving == false && it.addMember.emailError != null }.addMember!!
-        assertEquals("Enter a valid email, like name@example.com.", form.emailError)
-        assertTrue(calls.isEmpty())
-    }
-
-    @Test
     fun removingAsksFirstThenRemoves() = runTest {
         val vm = viewModel()
         vm.onIntent(GroupDetailIntent.AskRemoveMember(rahul))

@@ -33,8 +33,6 @@ data class GroupDetailState(
     val loadError: String? = null,
     val refreshing: Boolean = false,
     val tab: GroupTab = GroupTab.Expenses,
-    /** Non-null while the "Add people" dialog is open. */
-    val addMember: AddMemberForm? = null,
     /** Non-null while asking to confirm a removal. */
     val confirmRemove: Member? = null,
     val removing: Boolean = false,
@@ -62,29 +60,10 @@ enum class GroupAction { Leave, Delete }
 
 data class InviteDialog(val invite: GroupInvite? = null, val error: String? = null)
 
-data class AddMemberForm(
-    val name: String = "",
-    val email: String = "",
-    val nameError: String? = null,
-    val emailError: String? = null,
-    val formError: String? = null,
-    val saving: Boolean = false,
-)
-
 sealed interface GroupDetailIntent {
     data class SelectTab(val tab: GroupTab) : GroupDetailIntent
 
     data object Refresh : GroupDetailIntent
-
-    data object OpenAddMember : GroupDetailIntent
-
-    data class AddMemberNameChanged(val value: String) : GroupDetailIntent
-
-    data class AddMemberEmailChanged(val value: String) : GroupDetailIntent
-
-    data object SubmitAddMember : GroupDetailIntent
-
-    data object DismissAddMember : GroupDetailIntent
 
     data class AskRemoveMember(val member: Member) : GroupDetailIntent
 
@@ -165,28 +144,6 @@ class GroupDetailViewModel(
         is GroupDetailIntent.SelectTab -> setState { copy(tab = intent.tab) }
 
         GroupDetailIntent.Refresh -> refresh(userInitiated = true)
-
-        GroupDetailIntent.OpenAddMember -> setState { copy(addMember = AddMemberForm()) }
-
-        is GroupDetailIntent.AddMemberNameChanged -> updateForm {
-            copy(name = intent.value, nameError = null, formError = null)
-        }
-
-        is GroupDetailIntent.AddMemberEmailChanged -> updateForm {
-            copy(email = intent.value, emailError = null, formError = null)
-        }
-
-        GroupDetailIntent.SubmitAddMember -> addMember()
-
-        GroupDetailIntent.DismissAddMember -> setState {
-            if (addMember?.saving ==
-                true
-            ) {
-                this
-            } else {
-                copy(addMember = null)
-            }
-        }
 
         is GroupDetailIntent.AskRemoveMember -> setState { copy(confirmRemove = intent.member) }
 
@@ -280,36 +237,6 @@ class GroupDetailViewModel(
                             is AppResult.Failure -> InviteDialog(error = result.error.message)
                         },
                     )
-                }
-            }
-        }
-    }
-
-    private fun updateForm(change: AddMemberForm.() -> AddMemberForm) =
-        setState { copy(addMember = addMember?.change()) }
-
-    private fun addMember() {
-        val form = currentState.addMember ?: return
-        if (form.saving) return
-        updateForm { copy(saving = true, formError = null) }
-        viewModelScope.launch {
-            when (val result = groups.addMember(currentState.groupId, form.name, form.email)) {
-                is AppResult.Success -> {
-                    setState { copy(addMember = null) }
-                    val added = result.value.members.lastOrNull()?.name ?: form.name
-                    sendEffect(GroupDetailEffect.ShowMessage("$added added to the group"))
-                }
-
-                is AppResult.Failure -> {
-                    val fields = (result.error as? AppError.Validation)?.fields.orEmpty()
-                    updateForm {
-                        copy(
-                            saving = false,
-                            nameError = fields["name"],
-                            emailError = fields["email"],
-                            formError = result.error.message.takeIf { fields.isEmpty() },
-                        )
-                    }
                 }
             }
         }
