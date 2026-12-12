@@ -3,6 +3,7 @@ package com.roomsplits.shared.validation
 import com.roomsplits.shared.api.AddMemberRequest
 import com.roomsplits.shared.api.CreateGroupRequest
 import com.roomsplits.shared.api.UpdateGroupRequest
+import com.roomsplits.shared.model.GroupType
 
 object GroupValidation {
     const val NAME_MAX = 50
@@ -19,6 +20,7 @@ object GroupValidation {
 
     fun createErrors(request: CreateGroupRequest): Map<String, String> = buildMap {
         nameError(request.name)?.let { put("name", it) }
+        if (request.type == GroupType.DIRECT) put("type", "Add a friend to split one-to-one.")
         AuthValidation.currencyError(request.currency)?.let { put("currency", it) }
     }
 

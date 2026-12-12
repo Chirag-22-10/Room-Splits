@@ -35,11 +35,14 @@ dependencies {
     implementation(libs.hikari)
     implementation(libs.postgresql)
     implementation(libs.logback)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.pdfbox)
+    implementation(libs.ktor.client.content.negotiation)
 
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.h2)
-    testImplementation(libs.ktor.client.content.negotiation)
+    testImplementation(libs.ktor.client.mock)
 }
 
 tasks.test {

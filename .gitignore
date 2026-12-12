@@ -22,3 +22,7 @@ DerivedData/
 
 # Web
 node_modules/
+
+# Local server data (receipt images)
+data/
+server/data/

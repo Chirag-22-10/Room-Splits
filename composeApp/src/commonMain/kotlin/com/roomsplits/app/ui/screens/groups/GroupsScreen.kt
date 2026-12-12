@@ -13,11 +13,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -30,21 +32,30 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.EmptyState
+import com.roomsplits.app.ui.components.ErrorState
 import com.roomsplits.app.ui.components.GroupTile
+import com.roomsplits.app.ui.components.HeroCard
+import com.roomsplits.app.ui.components.LoadingState
 import com.roomsplits.app.ui.components.MemberStack
+import com.roomsplits.app.ui.format.formatAmounts
 import com.roomsplits.app.ui.mvi.CollectEffects
+import com.roomsplits.app.ui.theme.amountTypography
+import com.roomsplits.app.ui.theme.extendedColors
 import com.roomsplits.app.ui.theme.spacing
 import com.roomsplits.shared.model.Group
+import com.roomsplits.shared.money.Money
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun GroupsScreen(
     onOpenGroup: (String) -> Unit,
     onCreateGroup: () -> Unit,
+    onJoinGroup: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: GroupsViewModel = koinViewModel(),
 ) {
@@ -55,7 +66,7 @@ fun GroupsScreen(
             is GroupsEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
         }
     }
-    GroupsContent(state, viewModel::onIntent, onOpenGroup, onCreateGroup, snackbarHostState, modifier)
+    GroupsContent(state, viewModel::onIntent, onOpenGroup, onCreateGroup, snackbarHostState, modifier, onJoinGroup)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,10 +78,20 @@ fun GroupsContent(
     onCreateGroup: () -> Unit,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
+    onJoinGroup: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text("Groups") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Groups") },
+                actions = {
+                    IconButton(onClick = onJoinGroup) {
+                        Icon(Icons.Outlined.GroupAdd, contentDescription = "Join a group")
+                    }
+                },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (state.groups.isNotEmpty()) {
@@ -88,8 +109,21 @@ fun GroupsContent(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             when {
-                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                state.loading -> LoadingState()
+
+                state.groups.isEmpty() && state.loadError != null -> Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ErrorState(
+                        message = if (state.loadError.offline) {
+                            "Your groups will appear here once you're connected."
+                        } else {
+                            state.loadError.message
+                        },
+                        offline = state.loadError.offline,
+                        onRetry = { onIntent(GroupsIntent.Refresh) },
+                    )
                 }
 
                 state.groups.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -102,14 +136,14 @@ fun GroupsContent(
                     )
                 }
 
-                else -> GroupList(state.groups, onOpenGroup)
+                else -> GroupList(state, onOpenGroup)
             }
         }
     }
 }
 
 @Composable
-private fun GroupList(groups: List<Group>, onOpenGroup: (String) -> Unit) {
+private fun GroupList(state: GroupsState, onOpenGroup: (String) -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
@@ -122,13 +156,70 @@ private fun GroupList(groups: List<Group>, onOpenGroup: (String) -> Unit) {
             ),
             modifier = Modifier.widthIn(max = MaterialTheme.spacing.maxContentWidth).fillMaxSize(),
         ) {
-            items(groups, key = { it.id }) { group -> GroupCard(group, onClick = { onOpenGroup(group.id) }) }
+            item(key = "summary") {
+                BalanceSummaryCard(
+                    state.owedToYou,
+                    state.youOwe,
+                    state.approxNet?.let {
+                        Money(it, state.homeCurrency)
+                    },
+                )
+            }
+            items(state.groups, key = { it.id }) { group ->
+                GroupCard(group, state.groupBalances[group.id].orEmpty(), onClick = { onOpenGroup(group.id) })
+            }
+        }
+    }
+}
+
+/** "Overall, you are owed … / you owe …" across every group. */
+@Composable
+private fun BalanceSummaryCard(
+    owedToYou: Map<String, Long>,
+    youOwe: Map<String, Long>,
+    approx: Money?,
+    modifier: Modifier = Modifier,
+) {
+    val extended = MaterialTheme.extendedColors
+    HeroCard(modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(MaterialTheme.spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
+        ) {
+            Text("Your balance", style = MaterialTheme.typography.labelLarge, color = extended.onHeroMuted)
+            if (owedToYou.isEmpty() && youOwe.isEmpty()) {
+                Text("All settled up", style = MaterialTheme.typography.headlineSmall, color = extended.onHero)
+                Text(
+                    "Nobody owes anybody anything right now.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = extended.onHeroMuted,
+                )
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.lg)) {
+                    SummaryColumn("You are owed", owedToYou, Modifier.weight(1f))
+                    SummaryColumn("You owe", youOwe, Modifier.weight(1f))
+                }
+            }
+            approx?.let { ApproxLine(it, color = extended.onHeroMuted) }
         }
     }
 }
 
 @Composable
-private fun GroupCard(group: Group, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun SummaryColumn(label: String, amounts: Map<String, Long>, modifier: Modifier = Modifier) {
+    val extended = MaterialTheme.extendedColors
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xxs)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = extended.onHeroMuted)
+        Text(
+            if (amounts.isEmpty()) "Nothing" else formatAmounts(amounts),
+            style = MaterialTheme.amountTypography.medium,
+            color = if (amounts.isEmpty()) extended.onHeroMuted else extended.onHero,
+        )
+    }
+}
+
+@Composable
+private fun GroupCard(group: Group, balance: Map<String, Long>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     AppCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -149,6 +240,29 @@ private fun GroupCard(group: Group, onClick: () -> Unit, modifier: Modifier = Mo
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val owed = balance.filterValues { it > 0 }
+                val owes = balance.filterValues { it < 0 }
+                if (owed.isEmpty() && owes.isEmpty()) {
+                    Text(
+                        "settled up",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (owed.isNotEmpty()) {
+                    Text(
+                        "you are owed ${formatAmounts(owed)}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.extendedColors.positive,
+                    )
+                }
+                if (owes.isNotEmpty()) {
+                    Text(
+                        "you owe ${formatAmounts(owes)}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.extendedColors.negative,
+                    )
+                }
             }
             MemberStack(group.members)
         }

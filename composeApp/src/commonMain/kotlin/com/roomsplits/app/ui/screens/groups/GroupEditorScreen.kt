@@ -124,7 +124,7 @@ fun GroupEditorContent(
 
                 SectionHeader("Type")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.sm)) {
-                    GroupType.entries.forEach { type ->
+                    GroupType.selectable.forEach { type ->
                         FilterChip(
                             selected = state.type == type,
                             onClick = { onIntent(GroupEditorIntent.TypeChanged(type)) },

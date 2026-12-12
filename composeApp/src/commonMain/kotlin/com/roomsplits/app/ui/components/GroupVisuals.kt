@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Flight
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,12 +21,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.roomsplits.app.ui.theme.extendedColors
 import com.roomsplits.shared.model.GroupType
 import com.roomsplits.shared.model.Member
 
@@ -35,23 +38,32 @@ val GroupType.icon: ImageVector
         GroupType.TRIP -> Icons.Outlined.Flight
         GroupType.COUPLE -> Icons.Outlined.Favorite
         GroupType.OTHER -> Icons.Outlined.Groups
+        GroupType.DIRECT -> Icons.Outlined.Person
     }
 
-/** Rounded tile with the group type's icon, tinted per type so groups are easy to tell apart. */
+/** Palette position per group type, so each type keeps its own hue. */
+private val GroupType.hueIndex: Int
+    get() = when (this) {
+        GroupType.HOME -> 0
+        GroupType.TRIP -> 1
+        GroupType.COUPLE -> 3
+        GroupType.OTHER -> 2
+        GroupType.DIRECT -> 4
+    }
+
+/** Rounded tile with the group type's icon on a soft tint of the type's hue. */
 @Composable
 fun GroupTile(type: GroupType, modifier: Modifier = Modifier, size: Dp = 48.dp) {
-    val colors = MaterialTheme.colorScheme
-    val (container, content) = when (type) {
-        GroupType.HOME -> colors.primaryContainer to colors.onPrimaryContainer
-        GroupType.TRIP -> colors.tertiaryContainer to colors.onTertiaryContainer
-        GroupType.COUPLE -> colors.errorContainer to colors.onErrorContainer
-        GroupType.OTHER -> colors.secondaryContainer to colors.onSecondaryContainer
-    }
+    val extended = MaterialTheme.extendedColors
+    val hue = extended.avatarPalette[type.hueIndex]
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier.size(size).clip(MaterialTheme.shapes.medium).background(container),
+        modifier = modifier
+            .size(size)
+            .clip(MaterialTheme.shapes.medium)
+            .background(hue.copy(alpha = extended.tileTintAlpha).compositeOver(MaterialTheme.colorScheme.surface)),
     ) {
-        Icon(type.icon, contentDescription = null, tint = content, modifier = Modifier.size(size * 0.5f))
+        Icon(type.icon, contentDescription = null, tint = hue, modifier = Modifier.size(size * 0.5f))
     }
 }
 

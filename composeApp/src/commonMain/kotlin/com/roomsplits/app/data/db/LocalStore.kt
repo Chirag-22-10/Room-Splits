@@ -24,5 +24,6 @@ suspend fun DatabaseProvider.clearAll() {
         db.settlementQueries.deleteAll()
         db.activityQueries.deleteAll()
         db.metaQueries.deleteAll()
+        db.outboxQueries.deleteAll()
     }
 }
