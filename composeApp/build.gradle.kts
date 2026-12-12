@@ -47,6 +47,7 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)
             implementation(libs.compose.material3)
+            implementation(libs.compose.components.resources)
             implementation(libs.compose.material.icons.extended)
             implementation(libs.androidx.lifecycle.viewmodel.compose)
             implementation(libs.androidx.lifecycle.runtime.compose)
@@ -109,4 +110,9 @@ sqldelight {
             generateAsync.set(true)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "com.roomsplits.app.resources"
+    publicResClass = false
 }

@@ -28,7 +28,7 @@ object Currencies {
         CurrencyInfo("MXN", "MX$", "Mexican peso"),
         CurrencyInfo("NPR", "Rs", "Nepalese rupee"),
         CurrencyInfo("LKR", "Rs", "Sri Lankan rupee"),
-        CurrencyInfo("BDT", "৳", "Bangladeshi taka"),
+        CurrencyInfo("BDT", "Tk", "Bangladeshi taka"),
         CurrencyInfo("PKR", "Rs", "Pakistani rupee"),
     )
 

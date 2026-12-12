@@ -10,6 +10,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.Avatar
 import com.roomsplits.app.ui.components.EmptyState
-import com.roomsplits.app.ui.components.SecondaryButton
+import com.roomsplits.app.ui.components.HeroCard
 import com.roomsplits.app.ui.components.SectionHeader
 import com.roomsplits.app.ui.components.SignedAmounts
 import com.roomsplits.app.ui.format.formatAmounts
@@ -100,10 +102,11 @@ fun BalancesTab(
 
 @Composable
 private fun MyPosition(nets: Map<String, Long>, approx: Money?, onSettleUp: () -> Unit) {
-    AppCard(Modifier.fillMaxWidth()) {
+    val extended = MaterialTheme.extendedColors
+    HeroCard(Modifier.fillMaxWidth()) {
         Column(
-            Modifier.padding(MaterialTheme.spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xxs),
+            Modifier.padding(MaterialTheme.spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xs),
         ) {
             SignedAmounts(
                 nets,
@@ -113,15 +116,23 @@ private fun MyPosition(nets: Map<String, Long>, approx: Money?, onSettleUp: () -
                 horizontalAlignment = Alignment.Start,
                 amountStyle = MaterialTheme.amountTypography.large,
                 labelStyle = MaterialTheme.typography.labelLarge,
+                owedColor = extended.onHero,
+                owesColor = extended.onHero,
+                labelColor = extended.onHeroMuted,
             )
             if (nets.isNotEmpty()) {
-                approx?.let { ApproxLine(it) }
-                SecondaryButton(
-                    "Settle up",
+                approx?.let { ApproxLine(it, color = extended.onHeroMuted) }
+                Button(
                     onClick = onSettleUp,
-                    leadingIcon = Icons.Outlined.Payments,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extended.onHero,
+                        contentColor = extended.hero.first(),
+                    ),
                     modifier = Modifier.padding(top = MaterialTheme.spacing.sm),
-                )
+                ) {
+                    Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("Settle up", modifier = Modifier.padding(start = MaterialTheme.spacing.sm))
+                }
             }
         }
     }
@@ -183,12 +194,12 @@ private fun MemberBalanceRow(group: Group, memberId: String, nets: Map<String, L
 
 /** "≈ ₹1,240.00 in total at today's rates": only shown when balances span several currencies. */
 @Composable
-fun ApproxLine(total: Money, modifier: Modifier = Modifier) {
+fun ApproxLine(total: Money, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     val sign = if (total.minor < 0) "−" else ""
     Text(
         "≈ $sign${MoneyFormat.display(Money(kotlin.math.abs(total.minor), total.currency))} in total at today's rates",
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = color,
         modifier = modifier,
     )
 }

@@ -21,10 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.roomsplits.app.ui.theme.extendedColors
 import com.roomsplits.shared.model.ExpenseCategory
 
 val ExpenseCategory.icon: ImageVector
@@ -42,29 +43,31 @@ val ExpenseCategory.icon: ImageVector
         ExpenseCategory.HEALTH -> Icons.Outlined.LocalHospital
     }
 
-/** Container and content colours per category, from the theme so both light and dark stay readable. */
-@Composable
-private fun ExpenseCategory.colors(): Pair<Color, Color> {
-    val c = MaterialTheme.colorScheme
-    return when (this) {
-        ExpenseCategory.GROCERIES, ExpenseCategory.HOUSEHOLD, ExpenseCategory.HEALTH ->
-            c.primaryContainer to c.onPrimaryContainer
-
-        ExpenseCategory.DINING, ExpenseCategory.ENTERTAINMENT, ExpenseCategory.SHOPPING ->
-            c.tertiaryContainer to c.onTertiaryContainer
-
-        ExpenseCategory.RENT, ExpenseCategory.UTILITIES -> c.secondaryContainer to c.onSecondaryContainer
-
-        ExpenseCategory.TRANSPORT, ExpenseCategory.TRAVEL -> c.errorContainer to c.onErrorContainer
-
-        ExpenseCategory.GENERAL -> c.surfaceContainerHighest to c.onSurfaceVariant
+/** Palette position per category; General stays neutral. */
+private val ExpenseCategory.hueIndex: Int?
+    get() = when (this) {
+        ExpenseCategory.GENERAL -> null
+        ExpenseCategory.RENT, ExpenseCategory.TRANSPORT -> 0
+        ExpenseCategory.UTILITIES -> 1
+        ExpenseCategory.HOUSEHOLD, ExpenseCategory.TRAVEL -> 2
+        ExpenseCategory.DINING -> 3
+        ExpenseCategory.ENTERTAINMENT -> 4
+        ExpenseCategory.GROCERIES -> 5
+        ExpenseCategory.HEALTH -> 6
+        ExpenseCategory.SHOPPING -> 7
     }
-}
 
-/** Rounded tile with the category's icon. Decorative: callers describe the category in text. */
+/** Rounded tile with the category's icon on a soft tint of its hue. Decorative: callers describe it in text. */
 @Composable
 fun CategoryTile(category: ExpenseCategory, modifier: Modifier = Modifier, size: Dp = 40.dp) {
-    val (container, content) = category.colors()
+    val extended = MaterialTheme.extendedColors
+    val surface = MaterialTheme.colorScheme.surface
+    val hue = category.hueIndex?.let { extended.avatarPalette[it] }
+    val (container, content) = if (hue == null) {
+        MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        hue.copy(alpha = extended.tileTintAlpha).compositeOver(surface) to hue
+    }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier.size(size).clip(MaterialTheme.shapes.medium).background(container),

@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.EmptyState
 import com.roomsplits.app.ui.components.GroupTile
+import com.roomsplits.app.ui.components.HeroCard
 import com.roomsplits.app.ui.components.MemberStack
 import com.roomsplits.app.ui.format.formatAmounts
 import com.roomsplits.app.ui.mvi.CollectEffects
@@ -164,48 +165,40 @@ private fun BalanceSummaryCard(
     approx: Money?,
     modifier: Modifier = Modifier,
 ) {
-    AppCard(modifier.fillMaxWidth()) {
-        Column {
-            Row(
-                Modifier.padding(MaterialTheme.spacing.lg),
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.lg),
-            ) {
-                if (owedToYou.isEmpty() && youOwe.isEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xxs)) {
-                        Text("You're all settled up", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Nobody owes anybody anything right now.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                } else {
-                    SummaryColumn("You are owed", owedToYou, MaterialTheme.extendedColors.positive, Modifier.weight(1f))
-                    SummaryColumn("You owe", youOwe, MaterialTheme.extendedColors.negative, Modifier.weight(1f))
+    val extended = MaterialTheme.extendedColors
+    HeroCard(modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(MaterialTheme.spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.md),
+        ) {
+            Text("Your balance", style = MaterialTheme.typography.labelLarge, color = extended.onHeroMuted)
+            if (owedToYou.isEmpty() && youOwe.isEmpty()) {
+                Text("All settled up", style = MaterialTheme.typography.headlineSmall, color = extended.onHero)
+                Text(
+                    "Nobody owes anybody anything right now.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = extended.onHeroMuted,
+                )
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.lg)) {
+                    SummaryColumn("You are owed", owedToYou, Modifier.weight(1f))
+                    SummaryColumn("You owe", youOwe, Modifier.weight(1f))
                 }
             }
-            approx?.let {
-                ApproxLine(
-                    it,
-                    Modifier.padding(
-                        start = MaterialTheme.spacing.lg,
-                        end = MaterialTheme.spacing.lg,
-                        bottom = MaterialTheme.spacing.md,
-                    ),
-                )
-            }
+            approx?.let { ApproxLine(it, color = extended.onHeroMuted) }
         }
     }
 }
 
 @Composable
-private fun SummaryColumn(label: String, amounts: Map<String, Long>, color: Color, modifier: Modifier = Modifier) {
+private fun SummaryColumn(label: String, amounts: Map<String, Long>, modifier: Modifier = Modifier) {
+    val extended = MaterialTheme.extendedColors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.xxs)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = extended.onHeroMuted)
         Text(
             if (amounts.isEmpty()) "Nothing" else formatAmounts(amounts),
             style = MaterialTheme.amountTypography.medium,
-            color = if (amounts.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else color,
+            color = if (amounts.isEmpty()) extended.onHeroMuted else extended.onHero,
         )
     }
 }

@@ -2,9 +2,18 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <!-- Relative URLs (e.g. bundled fonts) resolve from the root, also on deep links like /join/CODE. -->
+    <base href="/">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Room Splits</title>
-    <style>html, body { margin: 0; height: 100%; overflow: hidden; }</style>
+    <meta name="theme-color" content="#FCFAF7" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0D0E17" media="(prefers-color-scheme: dark)">
+    <meta name="color-scheme" content="light dark">
+    <style>
+        /* Matches the app's background, so there's no flash of white before it starts. */
+        html, body { margin: 0; height: 100%; overflow: hidden; background: #FCFAF7; }
+        @media (prefers-color-scheme: dark) { html, body { background: #0D0E17; } }
+    </style>
     <script type="application/javascript" src="/composeApp.js"></script>
 </head>
 <body></body>
