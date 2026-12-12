@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.lifecycle.viewModelScope
 import com.roomsplits.app.data.auth.InMemoryTokenStorage
 import com.roomsplits.app.data.auth.SessionTokens
 import com.roomsplits.app.data.db.DatabaseProvider
@@ -22,6 +23,7 @@ import com.roomsplits.app.data.repository.SettlementRepository
 import com.roomsplits.app.data.sync.Outbox
 import com.roomsplits.app.domain.GetFriends
 import com.roomsplits.app.domain.GetOverallBalances
+import com.roomsplits.app.platform.PickedContact
 import com.roomsplits.app.ui.theme.RoomSplitsTheme
 import com.roomsplits.shared.api.AddMemberRequest
 import com.roomsplits.shared.api.AppJson
@@ -40,7 +42,10 @@ import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -57,8 +62,14 @@ class AddPeopleTest {
     @BeforeTest
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
+    /** View models keep watching the database; stop them before the test dispatcher is reset. */
+    private val created = mutableListOf<AddPeopleViewModel>()
+
     @AfterTest
-    fun tearDown() = Dispatchers.resetMain()
+    fun tearDown() {
+        runBlocking { created.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }
+        Dispatchers.resetMain()
+    }
 
     private val t = Instant.fromEpochSeconds(0)
     private val asha = Member("m1", "u1", "Asha", "asha@example.com", MemberRole.OWNER, t)
@@ -121,7 +132,7 @@ class AddPeopleTest {
                 GetOverallBalances(groups, expenses, SettlementRepository(SettlementApi(http), db), auth),
                 auth,
             )
-        val vm = AddPeopleViewModel(groupId, groups, friends, auth)
+        val vm = AddPeopleViewModel(groupId, groups, friends, auth).also(created::add)
         vm.state.first { it.known.isNotEmpty() && (groupId == null || it.group != null) }
         return vm
     }
@@ -196,7 +207,7 @@ class AddPeopleTest {
                 groupId = "g1",
                 group = flat,
                 known = listOf(rahul),
-                selected = listOf(rahul.copy(key = "x", name = "Priya")),
+                selected = listOf(Candidate("new:priya", "Priya")),
             )
         setContent { RoomSplitsTheme { AddPeopleContent(state, {}, {}, SnackbarHostState()) } }
         onNodeWithText("Add people").assertExists()
@@ -205,5 +216,42 @@ class AddPeopleTest {
         onNodeWithText("Rahul").assertExists()
         onNodeWithContentDescription("Remove Priya").assertExists()
         onNodeWithText("Invite with a link").assertExists()
+    }
+
+    // Contacts (#110)
+
+    @Test
+    fun pickedContactsArePreselectedAndNotListedTwice() = runTest {
+        val vm = viewModel()
+        val picked = listOf(
+            PickedContact("c1", "Rahul V", "Rahul@Example.com"), // same person as the suggestion, by email
+            PickedContact("c2", "Meera", phone = "+91 98765 43210"),
+        ).map { it.toCandidate() }
+        vm.onIntent(AddPeopleIntent.ContactsPicked(picked))
+        assertEquals(listOf("Rahul V", "Meera"), vm.state.value.selected.map { it.name })
+        assertTrue(vm.state.value.suggestions.isEmpty(), "Rahul is already selected through his contact")
+
+        vm.onIntent(AddPeopleIntent.Save)
+        assertEquals(
+            AddPeopleEffect.Done("2 people added to the group. Share the invite link with Meera so they can join."),
+            vm.effects.first(),
+        )
+        assertEquals(
+            listOf(AddMemberRequest(name = "Rahul V", email = "rahul@example.com"), AddMemberRequest(name = "Meera")),
+            posted,
+        )
+    }
+
+    @Test
+    fun theContactsButtonShowsWhereThereIsAPicker() = runComposeUiTest {
+        val state = AddPeopleState(groupId = "g1", group = flat)
+        setContent {
+            RoomSplitsTheme {
+                AddPeopleContent(state, {}, {}, SnackbarHostState(), contactsButton = {
+                    com.roomsplits.app.ui.components.SecondaryButton("Choose from contacts", onClick = {})
+                })
+            }
+        }
+        onNodeWithText("Choose from contacts").assertExists()
     }
 }

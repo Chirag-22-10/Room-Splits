@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.data.repository.GroupRepository
 import com.roomsplits.app.domain.GetFriends
+import com.roomsplits.app.platform.PickedContact
 import com.roomsplits.app.ui.mvi.MviViewModel
 import com.roomsplits.shared.api.GroupInvite
 import com.roomsplits.shared.model.Group
@@ -55,12 +56,11 @@ data class AddPeopleState(
         get() {
             val q = query.trim().lowercase()
             val chosen = selected.map { it.key }.toSet()
+            val chosenEmails = selected.mapNotNull { it.email?.lowercase() }.toSet()
             return (contacts + known)
                 .distinctBy { it.email?.lowercase() ?: it.key }
-                .filter {
-                    it.key !in chosen && it.key !in existingKeys &&
-                        (it.email == null || it.email !in existingKeys)
-                }
+                .filter { it.key !in chosen && it.key !in existingKeys }
+                .filter { it.email == null || (it.email !in existingKeys && it.email.lowercase() !in chosenEmails) }
                 .filter { q.isEmpty() || q in it.name.lowercase() || q in it.email.orEmpty().lowercase() }
         }
 
@@ -193,7 +193,14 @@ class AddPeopleViewModel(
             val added = state.selected.size - failed.size
             if (failed.isEmpty()) {
                 val who = if (added == 1) state.selected.single().name else "$added people"
-                val message = if (state.isFriendMode) "$who added to friends" else "$who added to the group"
+                val base = if (state.isFriendMode) "$who added to friends" else "$who added to the group"
+                // Contacts without an email can't be linked to an account: they need the invite link.
+                val noEmail = state.selected.filter { it.source == Candidate.Source.Contacts && it.email == null }
+                val message = if (noEmail.isEmpty() || state.isFriendMode) {
+                    base
+                } else {
+                    "$base. Share the invite link with ${noEmail.joinToString { it.name }} so they can join."
+                }
                 sendEffect(AddPeopleEffect.Done(message, openFriendKey = lastFriendKey.takeIf { added == 1 }))
             }
             // Whoever couldn't be added stays selected, with the reason next to them.
@@ -217,3 +224,12 @@ class AddPeopleViewModel(
         }
     }
 }
+
+/** A picked contact as someone to add. Their email (if any) links them to their Room Splits account. */
+fun PickedContact.toCandidate() = Candidate(
+    key = "contact:${email?.lowercase() ?: id}",
+    name = name,
+    email = email?.trim()?.lowercase(),
+    phone = phone,
+    source = Candidate.Source.Contacts,
+)

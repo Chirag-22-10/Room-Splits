@@ -216,6 +216,10 @@
 					"-lsqlite3",
 					"-framework",
 					PhotosUI,
+					"-framework",
+					ContactsUI,
+					"-framework",
+					Contacts,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.roomsplits.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -254,6 +258,10 @@
 					"-lsqlite3",
 					"-framework",
 					PhotosUI,
+					"-framework",
+					ContactsUI,
+					"-framework",
+					Contacts,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.roomsplits.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";

@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Search
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.roomsplits.app.platform.rememberContactPicker
 import com.roomsplits.app.platform.rememberShareText
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.AppTextField
@@ -78,7 +80,28 @@ fun AddPeopleScreen(
             is AddPeopleEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
         }
     }
-    AddPeopleContent(state, viewModel::onIntent, onCancel = { onClose(null) }, snackbarHostState, modifier)
+    val pickContacts = rememberContactPicker { picked ->
+        if (picked.isNotEmpty()) viewModel.onIntent(AddPeopleIntent.ContactsPicked(picked.map { it.toCandidate() }))
+    }
+    AddPeopleContent(
+        state,
+        viewModel::onIntent,
+        onCancel = { onClose(null) },
+        snackbarHostState,
+        modifier,
+        // Hidden where the platform has no contact picker (e.g. desktop browsers): typing still works.
+        contactsButton = pickContacts?.let { pick ->
+            {
+                SecondaryButton(
+                    "Choose from contacts",
+                    onClick = pick,
+                    leadingIcon = Icons.Outlined.Contacts,
+                    enabled = !state.saving,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
