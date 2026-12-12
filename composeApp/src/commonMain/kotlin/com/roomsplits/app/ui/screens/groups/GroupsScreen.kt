@@ -37,8 +37,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.EmptyState
+import com.roomsplits.app.ui.components.ErrorState
 import com.roomsplits.app.ui.components.GroupTile
 import com.roomsplits.app.ui.components.HeroCard
+import com.roomsplits.app.ui.components.LoadingState
 import com.roomsplits.app.ui.components.MemberStack
 import com.roomsplits.app.ui.format.formatAmounts
 import com.roomsplits.app.ui.mvi.CollectEffects
@@ -107,8 +109,21 @@ fun GroupsContent(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             when {
-                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                state.loading -> LoadingState()
+
+                state.groups.isEmpty() && state.loadError != null -> Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ErrorState(
+                        message = if (state.loadError.offline) {
+                            "Your groups will appear here once you're connected."
+                        } else {
+                            state.loadError.message
+                        },
+                        offline = state.loadError.offline,
+                        onRetry = { onIntent(GroupsIntent.Refresh) },
+                    )
                 }
 
                 state.groups.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

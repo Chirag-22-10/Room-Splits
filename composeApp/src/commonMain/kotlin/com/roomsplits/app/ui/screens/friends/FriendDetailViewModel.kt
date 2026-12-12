@@ -22,6 +22,8 @@ data class FriendDetailState(
     val shared: List<SharedGroup> = emptyList(),
     val myUserId: String? = null,
     val opening: Boolean = false,
+    /** True once the friends list has been read, so "not found" can be told apart from "still loading". */
+    val loaded: Boolean = false,
 )
 
 sealed interface FriendDetailIntent {
@@ -54,7 +56,7 @@ class FriendDetailViewModel(
                         val amounts = friend?.byGroup?.get(id).orEmpty()
                         SharedGroup(group, amounts, amounts.keys.mapNotNull { debtIn(friend, group, me, it) })
                     }
-                    setState { copy(friend = friend, shared = shared) }
+                    setState { copy(friend = friend, shared = shared, loaded = true) }
                 }
         }
     }

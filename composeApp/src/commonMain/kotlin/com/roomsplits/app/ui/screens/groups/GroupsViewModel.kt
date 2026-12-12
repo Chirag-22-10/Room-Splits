@@ -27,7 +27,12 @@ data class GroupsState(
     /** True until the cache has been read once, so the empty state never flashes before data. */
     val loading: Boolean = true,
     val refreshing: Boolean = false,
+    /** Set when loading failed and there's nothing saved to show. */
+    val loadError: LoadError? = null,
 )
+
+/** Why a screen has nothing to show; [offline] picks friendlier wording. */
+data class LoadError(val message: String, val offline: Boolean)
 
 sealed interface GroupsIntent {
     data object Refresh : GroupsIntent
@@ -81,15 +86,23 @@ class GroupsViewModel(
         setState { copy(refreshing = userInitiated) }
         viewModelScope.launch {
             val result = refreshEverything()
-            setState { copy(refreshing = false) }
+            setState {
+                val failure = (result as? AppResult.Failure)?.error
+                copy(
+                    refreshing = false,
+                    loadError = failure?.takeIf {
+                        groups.isEmpty()
+                    }?.let { LoadError(it.message, it is AppError.Network) },
+                )
+            }
             if (result is AppResult.Failure) {
                 val message = if (result.error is AppError.Network) {
                     "You're offline. Showing your saved groups."
                 } else {
                     result.error.message
                 }
-                // Background refreshes stay quiet unless there's nothing cached to show.
-                if (userInitiated || currentState.groups.isEmpty()) sendEffect(GroupsEffect.ShowMessage(message))
+                // With nothing cached the error state explains it; otherwise only a pull-to-refresh says so.
+                if (userInitiated && currentState.groups.isNotEmpty()) sendEffect(GroupsEffect.ShowMessage(message))
             }
         }
     }

@@ -99,7 +99,10 @@ class GroupsTest {
                 db,
                 http,
             )
-            assertEquals(GroupsEffect.ShowMessage("You're offline. Showing your saved groups."), vm.effects.first())
+            // Nothing saved and no connection: an error state with "Try again", not an empty "No groups yet".
+            val error = vm.state.first { it.loadError != null }.loadError!!
+            assertEquals(true, error.offline)
+            assertEquals(emptyList(), vm.state.value.groups)
         } finally {
             Dispatchers.resetMain()
         }

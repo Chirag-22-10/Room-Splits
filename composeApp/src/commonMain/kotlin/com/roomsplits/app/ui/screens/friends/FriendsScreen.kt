@@ -47,6 +47,8 @@ import com.roomsplits.app.ui.components.AppTextField
 import com.roomsplits.app.ui.components.Avatar
 import com.roomsplits.app.ui.components.EmptyState
 import com.roomsplits.app.ui.components.ErrorBanner
+import com.roomsplits.app.ui.components.ErrorState
+import com.roomsplits.app.ui.components.LoadingState
 import com.roomsplits.app.ui.components.SignedAmounts
 import com.roomsplits.app.ui.format.formatAmounts
 import com.roomsplits.app.ui.mvi.CollectEffects
@@ -111,8 +113,21 @@ fun FriendsContent(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             when {
-                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                state.loading -> LoadingState()
+
+                state.friends.isEmpty() && state.loadError != null -> Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ErrorState(
+                        message = if (state.loadError.offline) {
+                            "The people you split with will appear here once you're connected."
+                        } else {
+                            state.loadError.message
+                        },
+                        offline = state.loadError.offline,
+                        onRetry = { onIntent(FriendsIntent.Refresh) },
+                    )
                 }
 
                 state.friends.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

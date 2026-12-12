@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.roomsplits.app.data.repository.ActivityRepository
 import com.roomsplits.app.data.repository.AuthRepository
 import com.roomsplits.app.ui.mvi.MviViewModel
+import com.roomsplits.app.ui.screens.groups.LoadError
 import com.roomsplits.shared.model.Activity
 import com.roomsplits.shared.result.AppError
 import com.roomsplits.shared.result.AppResult
@@ -17,6 +18,8 @@ data class ActivityState(
     val refreshing: Boolean = false,
     val loadingMore: Boolean = false,
     val hasMore: Boolean = false,
+    /** Set when loading failed and nothing is saved on this device. */
+    val loadError: LoadError? = null,
 )
 
 sealed interface ActivityIntent {
@@ -49,8 +52,17 @@ class ActivityViewModel(private val activity: ActivityRepository, auth: AuthRepo
         setState { copy(refreshing = userInitiated) }
         viewModelScope.launch {
             val result = activity.refresh()
-            setState { copy(refreshing = false, hasMore = activity.hasMore) }
-            if (result is AppResult.Failure && (userInitiated || currentState.items.isEmpty())) {
+            setState {
+                val failure = (result as? AppResult.Failure)?.error
+                copy(
+                    refreshing = false,
+                    hasMore = activity.hasMore,
+                    loadError = failure?.takeIf {
+                        items.isEmpty()
+                    }?.let { LoadError(it.message, it is AppError.Network) },
+                )
+            }
+            if (result is AppResult.Failure && userInitiated && currentState.items.isNotEmpty()) {
                 val offline = result.error is AppError.Network
                 val message = if (offline) "You're offline. Showing saved activity." else result.error.message
                 sendEffect(ActivityEffect.ShowMessage(message))

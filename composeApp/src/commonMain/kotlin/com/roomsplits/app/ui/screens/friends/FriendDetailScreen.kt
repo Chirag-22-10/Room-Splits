@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.PersonOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -33,7 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.roomsplits.app.ui.components.AppCard
 import com.roomsplits.app.ui.components.Avatar
+import com.roomsplits.app.ui.components.EmptyState
 import com.roomsplits.app.ui.components.GroupTile
+import com.roomsplits.app.ui.components.LoadingState
 import com.roomsplits.app.ui.components.PrimaryButton
 import com.roomsplits.app.ui.components.SectionHeader
 import com.roomsplits.app.ui.format.formatAmounts
@@ -94,7 +97,17 @@ fun FriendDetailContent(
         val friend = state.friend
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             if (friend == null) {
-                CircularProgressIndicator(Modifier.padding(MaterialTheme.spacing.xxl))
+                if (state.loaded) {
+                    EmptyState(
+                        icon = Icons.Outlined.PersonOff,
+                        title = "Not in your friends",
+                        message = "You no longer share a group with this person.",
+                        action = "Back" to onBack,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                } else {
+                    LoadingState()
+                }
                 return@Box
             }
             Column(

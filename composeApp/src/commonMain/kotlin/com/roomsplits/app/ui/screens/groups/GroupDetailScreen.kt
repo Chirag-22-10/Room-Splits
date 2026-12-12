@@ -74,7 +74,9 @@ import com.roomsplits.app.ui.components.AppTextField
 import com.roomsplits.app.ui.components.Avatar
 import com.roomsplits.app.ui.components.EmptyState
 import com.roomsplits.app.ui.components.ErrorBanner
+import com.roomsplits.app.ui.components.ErrorState
 import com.roomsplits.app.ui.components.GroupTile
+import com.roomsplits.app.ui.components.LoadingState
 import com.roomsplits.app.ui.components.Pill
 import com.roomsplits.app.ui.components.SecondaryButton
 import com.roomsplits.app.ui.format.monthName
@@ -240,14 +242,13 @@ fun GroupDetailContent(
                     action = "Back to groups" to onBack,
                 )
 
-                state.loadError != null -> EmptyState(
-                    icon = Icons.Outlined.CloudOff,
-                    title = "Couldn't load this group",
+                state.loadError != null -> ErrorState(
                     message = state.loadError,
-                    action = "Try again" to { onIntent(GroupDetailIntent.Refresh) },
+                    title = "Couldn't load this group",
+                    onRetry = { onIntent(GroupDetailIntent.Refresh) },
                 )
 
-                else -> CircularProgressIndicator()
+                else -> LoadingState()
             }
         }
     }
